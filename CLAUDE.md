@@ -43,11 +43,12 @@ set -a; . ./.env; set +a                            # .env (gitignored) holds th
 dotnet ef database update --project src/Takamura.Application   # applies migrations to the LOCAL container only
 ```
 
-Load `.env` before `dotnet run` so the API uses the container instead of the Azure database in `appsettings.Development.json`. The container has mock data only.
+Load `.env` before `dotnet run` so the API uses the container instead of Azure. The container still holds the previous version's schema and mock data: drop and recreate its database before the first NekotaCamp migration.
 
 ## Config & secrets
 
-- API connection string key: `ConnectionStrings:TakamuraConnectionString`. Locally in `src/Takamura.API/appsettings.Development.json` (gitignored). **It points to the real Azure SQL database** — treat any write against it (migrations, test data) as production. Never print, copy, or commit it.
+- API connection string key: `ConnectionStrings:TakamuraConnectionString`. Locally in `src/Takamura.API/appsettings.Development.json` (gitignored). Never print, copy, or commit it.
+- **Databases (DEC-011):** NekotaCamp uses a **new, empty Azure SQL database**, a sibling of the previous one with the same specifications, created only by this repo's migrations. No data is migrated; the first budget month is January 2027. The **previous database must never be touched**, and the current `appsettings.Development.json` still points at it: replace that connection string once the new database exists. Treat any write against the new one (migrations, test data) as production.
 - Deploys happen automatically on push to `develop`. Don't push to `develop`/`master` without the user asking.
 
 ## Working agreements for Claude

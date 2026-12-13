@@ -112,6 +112,7 @@ There are two calls per feature because ASP.NET Core registers services before t
 
 ## Database
 
+- A new, empty SQL Server database whose schema comes only from this repo's migrations. No data is migrated from the previous version (DEC-011).
 - One `DbContext` in `Infrastructure/Database`. It applies every `IEntityTypeConfiguration` in the assembly, so a feature's configuration lives next to its entity.
 - Entities inherit `EntityBase` from `Common` and are created through static factories.
 - Conventions are set once in the `DbContext`: money as `decimal` (NFR-DATA-01), user text as `nvarchar` (NFR-DATA-06), enums as strings, `DateTime` as UTC `datetime2` (NFR-DATA-09).

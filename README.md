@@ -4,12 +4,12 @@ Internal guide to what Takamura is, what it does, and where it stops. Check a ch
 
 ## Purpose
 
-A personal budgeting tool that gives every dollar a job before the month starts and carries each month's results into the next, so the plan always matches real life.
+A personal budgeting tool that gives every dollar of a month's budget a job before the month starts and carries each month's results into the next, so the plan always matches real life.
 
 ## Core rules
 
-1. **Zero-based:** income minus assignments equals zero. Savings, debt payments and future costs count as assignments.
-2. **If it is not assigned, it is not spent.** When plans change, move money between categories. Never spend unassigned money.
+1. **Pool and month budget:** income received goes into a **pool**. Each month gets a **month budget** taken from the pool, and that budget is assigned completely: month budget minus assignments equals zero. Whatever stays in the pool waits for later months. The pool can never be negative. Savings, debt payments and future costs count as assignments.
+2. **If it is not assigned, it is not spent.** When plans change, move money between categories. An unexpected cost takes its money from the pool into a category first. Never spend unassigned money.
 3. **Rollover:** each category's balance carries into the next month.
 
    ```
@@ -24,7 +24,7 @@ A personal budgeting tool that gives every dollar a job before the month starts 
 - Several users, each with their own budgets. A budget can be shared with other users as Owner, Editor or Viewer.
 - One currency per budget (USD by default). Income and bills can be entered in another currency; they are converted to the budget's currency with an exchange rate entered by hand, and keep the rate they were saved with.
 - Categories and subcategories. Every amount belongs to a subcategory.
-- Budgets with monthly allocations typed as Income, Outcome or Saving.
+- A pool of received income, a budget per month taken from it, and monthly allocations typed as Income, Outcome or Saving.
 - Bills recorded against a subcategory and a budget.
 - Balances per subcategory and month, including rollover and year-to-date.
 
@@ -40,7 +40,7 @@ Anything outside these lines needs an explicit decision before work starts.
 
 ## Success looks like
 
-- "Left to assign" is zero at the start of every month.
+- Every month's budget is fully assigned before the month starts, and the pool never goes negative.
 - Every category's available amount is clear and accurate at any time.
 - Irregular costs are paid from the funds built for them.
 - Month-to-month changes reflect real spending, not payment timing.
