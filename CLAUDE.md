@@ -12,7 +12,9 @@ Vertical slice architecture: one directory per feature (`Features/Bills/`), one 
 
 The branch `NekotaCamp` starts the implementation over: `src/Takamura.sln` is empty and projects are added as they are built.
 
-Stack: .NET 9, C# with `Nullable` + `ImplicitUsings`, EF Core 9 SqlServer, FluentResults.
+Stack: .NET 11 (the latest stable release), C# with `Nullable` + `ImplicitUsings`, EF Core 11 SqlServer, FluentResults. Tests: xUnit and Testcontainers (SQL Server in Docker).
+
+**Local first (DEC-014):** everything runs locally (SQL Server in Docker) until the whole application works; Azure comes after. NekotaCamp will get its own Azure app, so the branch has no deploy workflow.
 
 ## Commands
 
@@ -25,31 +27,42 @@ dotnet run --project src/Takamura.API --launch-profile http   # http://localhost
 EF Core migrations (design-time factory reads the env var `TakamuraConnectionString`):
 
 ```bash
-export TakamuraConnectionString="..."   # never commit it
-dotnet ef migrations add <Name> --project src/Takamura.Application
-dotnet ef database update --project src/Takamura.Application   # ASK THE USER FIRST (unless it targets the local container below)
+set -a; . ./.env; set +a                                     # loads TakamuraConnectionString for the local database
+dotnet ef migrations add <Name> --project src/Takamura.Application --output-dir Infrastructure/Database/Migrations
+dotnet ef database update --project src/Takamura.Application   # local database only
 ```
 
-"Verify" means: the solution builds with no new warnings, every test passes, and, when behaviour changed, a smoke test against the local database below.
+"Verify" means: the solution builds with no new warnings, every test passes (integration tests start their own SQL Server with Testcontainers, so Docker must be running), and, when behaviour changed, a smoke test against the local database below.
+
+### Quality gates (ub-mode in .NET)
+
+`ub-mode`'s own tools (`crapper`, `dryer`, `mutator`) don't support C#. Use these equivalents, installed as local tools in the repo:
+
+| ub-mode | .NET equivalent | Gate |
+|---|---|---|
+| Crapper (CRAP score) | coverlet (coverage) + ReportGenerator (risk hotspots) | every method CRAP < 10 |
+| Dryer (duplication) | jscpd | no clones reported (C#, min 50 tokens) |
+| Mutator (mutation testing) | Stryker.NET | no surviving mutants left unexplained; break below 80% |
 
 ### Local database (Docker)
 
-A local SQL Server 2022 container is used for smoke tests and migrations, so nothing touches Azure:
+SQL Server runs in Docker for development and smoke tests; nothing touches Azure:
 
 ```bash
 colima start --vm-type vz --vz-rosetta              # Apple Silicon: SQL Server is x86-only and needs Rosetta
-docker start takamura-sql                           # created once with mcr.microsoft.com/mssql/server:2022-latest on port 1433
-set -a; . ./.env; set +a                            # .env (gitignored) holds the local SA password and both connection-string env vars
-dotnet ef database update --project src/Takamura.Application   # applies migrations to the LOCAL container only
+docker start takamura-sql                           # mcr.microsoft.com/mssql/server:2022-latest on port 1433
+set -a; . ./.env; set +a                            # .env (gitignored): local SA password and connection-string env vars
 ```
 
-Load `.env` before `dotnet run` so the API uses the container instead of Azure. The container still holds the previous version's schema and mock data: drop and recreate its database before the first NekotaCamp migration.
+- **`TakamuraNekotaCamp`** is NekotaCamp's database: created empty on 2026-12-13, schema only from this repo's migrations. `.env` must point `TakamuraConnectionString` at it.
+- **`Takamura`** in the same container is the previous version's database with mock data. Don't use it and don't change it.
+- Tests never use this container: Testcontainers starts a throwaway SQL Server per test run.
 
 ## Config & secrets
 
 - API connection string key: `ConnectionStrings:TakamuraConnectionString`. Locally in `src/Takamura.API/appsettings.Development.json` (gitignored). Never print, copy, or commit it.
-- **Databases (DEC-011):** NekotaCamp uses a **new, empty Azure SQL database**, a sibling of the previous one with the same specifications, created only by this repo's migrations. No data is migrated; the first budget month is January 2027. The **previous database must never be touched**, and the current `appsettings.Development.json` still points at it: replace that connection string once the new database exists. Treat any write against the new one (migrations, test data) as production.
-- Deploys happen automatically on push to `develop`. Don't push to `develop`/`master` without the user asking.
+- **Databases (DEC-011, DEC-014):** NekotaCamp starts on a **new, empty database** with no data migrated; the first budget month is January 2027. For now it is the local `TakamuraNekotaCamp`; its Azure sibling comes later. The **previous Azure database must never be touched**, and the current `appsettings.Development.json` still points at it: point it at the local database (or remove it) before running the API.
+- The `develop` branch still has the previous version's deploy workflow. Don't push to `develop`/`master` without the user asking.
 
 ## Working agreements for Claude
 
@@ -59,4 +72,4 @@ Load `.env` before `dotnet run` so the API uses the container instead of Azure. 
 - Keep commits small, imperative, English ("Added X" is the existing style).
 - Project skills (`.claude/skills/`) win over generic plugin skills that cover the same ground: `new-feature` over `agent-skills:api-and-interface-design` / `incremental-implementation`. Use the `agent-skills:*` ones as complements: `deprecation-and-migration` to plan expand/contract before a destructive schema change, `spec-driven-development` / `planning-and-task-breakdown` for the work in `docs/offline/`, and the `code-reviewer` agent as an optional second opinion on a review.
 - Always implement changes in `ub-mode`: load the global `ub-mode` skill before writing or changing code (features, fixes, refactors), even when the user doesn't mention it, and say so at the start. It applies on top of the project skills, which still define where code goes.
-- With `ub-mode` active, its "push to the main line at the end" means push the current working branch only. Never push to `develop` (it deploys to Azure) or `master` as part of ub-mode; merging there still needs the user's explicit request.
+- With `ub-mode` active, its "push to the main line at the end" means push the current working branch only. Never push to `develop` or `master` as part of ub-mode; merging there still needs the user's explicit request.

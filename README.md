@@ -8,7 +8,7 @@ A personal budgeting tool that gives every dollar of a month's budget a job befo
 
 ## Core rules
 
-1. **Pool and month budget:** income received goes into a **pool**. Each month gets a **month budget** taken from the pool, and that budget is assigned completely: month budget minus assignments equals zero. Whatever stays in the pool waits for later months. The pool can never be negative. Savings, debt payments and future costs count as assignments.
+1. **Pool and month budget:** income received goes into a **pool**. Each month gets a **month budget** taken from the pool, and that budget is assigned exactly, no more and no less: month budget minus assignments equals zero. A month can only be closed once that holds. Whatever stays in the pool waits for later months. The pool can never be negative. Savings, debt payments and future costs count as assignments.
 2. **If it is not assigned, it is not spent.** When plans change, move money between categories. An unexpected cost takes its money from the pool into a category first. Never spend unassigned money.
 3. **Rollover:** each category's balance carries into the next month.
 

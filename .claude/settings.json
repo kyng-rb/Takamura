@@ -18,7 +18,6 @@
       "Bash(git reset:*)"
     ],
     "deny": [
-      "Read(./**/.env)",
       "Read(./**/bin/**)",
       "Read(./**/obj/**)"
     ]

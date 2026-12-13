@@ -10,7 +10,7 @@
             "request": "launch",
             "preLaunchTask": "build",
             // If you have changed target frameworks, make sure to update the program path.
-            "program": "${workspaceFolder}/src/Takamura.API/bin/Debug/net9.0/Takamura.API.dll",
+            "program": "${workspaceFolder}/src/Takamura.API/bin/Debug/net11.0/Takamura.API.dll",
             "args": [],
             "cwd": "${workspaceFolder}/src/Takamura.API",
             "stopAtEntry": false,

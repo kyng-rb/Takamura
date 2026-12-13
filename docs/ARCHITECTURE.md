@@ -120,7 +120,7 @@ There are two calls per feature because ASP.NET Core registers services before t
 
 ## Tests
 
-`Takamura.Application.Tests` mirrors the folders of Application. Each action gets its tests before its code (`ub-mode`). Tests call `Handle` the way the API does and check what a user would see. Integration tests run against the local SQL Server container, never Azure (NFR-TEST-02).
+`Takamura.Application.Tests` mirrors the folders of Application. Each action gets its tests before its code (`ub-mode`). Tests call `Handle` the way the API does and check what a user would see. Integration tests start their own SQL Server with Testcontainers, never Azure and never the local development database (NFR-TEST-02). Quality gates (CRAP, duplication, mutation) are listed in `CLAUDE.md` (NFR-TEST-06).
 
 ## Adding to the architecture
 
