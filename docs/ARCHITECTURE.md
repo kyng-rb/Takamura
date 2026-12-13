@@ -1,0 +1,126 @@
+# Architecture
+
+Takamura uses **vertical slice architecture**: code is grouped by feature, not by technical layer. One directory holds everything about one feature, and inside it each action has its own subdirectory.
+
+Every change is built in `ub-mode` (test first, smallest change, then refactor). See `CLAUDE.md`.
+
+## Projects
+
+```
+src/
+  Takamura.sln
+  Takamura.Application/          # All logic and infrastructure: features, entities, EF Core, database
+  Takamura.API/                  # Presentation only: HTTP endpoints over Application
+  Takamura.Application.Tests/    # Tests, mirroring Application's folders
+```
+
+- **Application** owns the business rules, the entities, the `DbContext`, migrations and every other piece of infrastructure.
+- **API** references Application. It binds requests, applies authorization, calls the action and maps the result to HTTP. It holds no business rules and never touches the `DbContext`.
+- **Web** is out of scope for now.
+
+## Features
+
+A feature is one business area, named as a plural noun: `Bills`, `Budgets`, `Categories`. Each one exists in Application and has a matching folder in API.
+
+```
+Takamura.Application/
+  Features/
+    Bills/
+      Bill.cs                    # entity
+      BillConfiguration.cs       # EF Core configuration for Bill
+      BillsModule.cs             # AddBills(IServiceCollection): registers everything Bills needs
+      Create/
+        CreateBillService.cs
+      Retrieve/
+        RetrieveBillsService.cs
+      Update/
+      Delete/
+  Infrastructure/
+    Database/                    # DbContext, conventions, converters, design-time factory, migrations
+    InfrastructureModule.cs      # AddInfrastructure(IServiceCollection, IConfiguration)
+  Common/                        # Building blocks with no business meaning: EntityBase, error types, Result helpers
+
+Takamura.API/
+  Program.cs
+  Features/
+    Bills/
+      BillsEndpoints.cs          # MapBills(IEndpointRouteBuilder): the route group + every action's Map
+      Create/
+        CreateBillEndpoint.cs
+        CreateBillRequest.cs
+      Retrieve/
+        RetrieveBillsEndpoint.cs
+  Common/                        # Result → HTTP mapping, problem details
+
+Takamura.Application.Tests/
+  Features/
+    Bills/
+      Create/
+        CreateBillServiceTests.cs
+```
+
+### The feature root
+
+The root of a feature directory holds only:
+
+- **Classes shared by its actions**: the entity, its EF configuration, and enums, value objects or helpers that two or more of its actions use.
+- **The module**: one static class with one extension method that registers everything the feature needs (`services.AddBills()`). Nothing outside the module registers the feature's services.
+
+Code used by a single action lives in that action's directory. Code moves up to the root only when a second action needs it.
+
+### Actions
+
+Each subdirectory is one action, named with an English verb: `Create`, `Retrieve`, `Update`, `Delete`. Use the use case's own verb when it names one (`Assign`, `Move`, `Split`).
+
+In Application, an action is one file, `<Verb><Thing>Service.cs`, that holds:
+
+- `record <Verb><Thing>Input`: what the caller sends.
+- `record <Verb><Thing>Output`, when it returns data.
+- `class <Verb><Thing>Service`: a single `Handle(input, cancellationToken)` that returns `Result` or `Result<TOutput>`.
+
+Rules:
+
+- An action is self-contained. It never calls another action's service, in its own feature or in another.
+- Validate at the top of `Handle`: input first, database checks after. Messages have no trailing period: `X is required`, `X must be ...`, `X does not exist`.
+- Errors are typed so the API can map them to status codes (NFR-API-02): validation → 400, forbidden → 403, not found → 404, stale version → 412, missing version → 428.
+- Reads use `AsNoTracking()` and project with `Select`. Writes that touch several rows are atomic (NFR-DATA-04).
+
+In API, an action is `<Verb><Thing>Endpoint.cs`, a static class with `Map(RouteGroupBuilder group)`, plus `<Verb><Thing>Request.cs` when the body or route needs mapping to the input. The endpoint maps the service's `Result` to HTTP and declares every response type and its OpenAPI metadata (NFR-API-04).
+
+## Across features
+
+- An action may **read** another feature's entities through the `DbContext`. Bills can check that a budget exists.
+- An action never calls another feature's actions.
+- Logic that several features need belongs to the feature that owns the concept, not to `Common`. `BalanceCalculator` lives in `Balances`, is registered by `AddBalances()`, and is injected where it is needed (NFR-MAINT-01).
+- `Common` holds only building blocks with no business meaning. If a class needs a business word to describe it, it belongs to a feature.
+
+## Registration
+
+`Program.cs` lists every feature explicitly, so it shows the whole application in one place:
+
+```csharp
+builder.Services
+    .AddInfrastructure(builder.Configuration)
+    .AddBills()
+    .AddBudgets();
+
+app.MapBills();
+app.MapBudgets();
+```
+
+There are two calls per feature because ASP.NET Core registers services before the app is built and maps routes after. There is no discovery by reflection.
+
+## Database
+
+- One `DbContext` in `Infrastructure/Database`. It applies every `IEntityTypeConfiguration` in the assembly, so a feature's configuration lives next to its entity.
+- Entities inherit `EntityBase` from `Common` and are created through static factories.
+- Conventions are set once in the `DbContext`: money as `decimal` (NFR-DATA-01), user text as `nvarchar` (NFR-DATA-06), enums as strings, `DateTime` as UTC `datetime2` (NFR-DATA-09).
+- Migrations are generated with `dotnet ef`, never edited by hand.
+
+## Tests
+
+`Takamura.Application.Tests` mirrors the folders of Application. Each action gets its tests before its code (`ub-mode`). Tests call `Handle` the way the API does and check what a user would see. Integration tests run against the local SQL Server container, never Azure (NFR-TEST-02).
+
+## Adding to the architecture
+
+Every new feature, entity, column or endpoint traces to a use case (`UC-NNN`) or requirement (`NFR-...`) in `docs/offline/`. Change this file when the architecture changes, in the same commit.
