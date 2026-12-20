@@ -21,7 +21,8 @@ Stack: .NET 11 (the latest stable release), C# with `Nullable` + `ImplicitUsings
 ```bash
 dotnet build src/Takamura.sln                         # every project in the solution
 dotnet test src/Takamura.sln                          # every test project
-dotnet run --project src/Takamura.API --launch-profile http   # http://localhost:5240  (docs: /scalar/v1, spec: /openapi/v1.json)
+dotnet run --project src/Takamura.API --launch-profile http   # http://localhost:5240  (docs: /scalar/v1, spec: /openapi/v1.json, health: /health)
+scripts/quality.sh                                    # the three quality gates below (or: crap | dry | mutate)
 ```
 
 EF Core migrations (design-time factory reads the env var `TakamuraConnectionString`):
@@ -36,13 +37,13 @@ dotnet ef database update --project src/Takamura.Application   # local database 
 
 ### Quality gates (ub-mode in .NET)
 
-`ub-mode`'s own tools (`crapper`, `dryer`, `mutator`) don't support C#. Use these equivalents, installed as local tools in the repo:
+`ub-mode`'s own tools (`crapper`, `dryer`, `mutator`) don't support C#. Use these equivalents (local tools in `dotnet-tools.json`; jscpd runs with `npx`, so Node is needed). `scripts/quality.sh` runs all three and fails when a gate fails; CI (`.github/workflows/ci.yml`, no deploy) runs it on every push to NekotaCamp. Reports go to `artifacts/quality/` (gitignored):
 
 | ub-mode | .NET equivalent | Gate |
 |---|---|---|
-| Crapper (CRAP score) | coverlet (coverage) + ReportGenerator (risk hotspots) | every method CRAP < 10 |
-| Dryer (duplication) | jscpd | no clones reported (C#, min 50 tokens) |
-| Mutator (mutation testing) | Stryker.NET | no surviving mutants left unexplained; break below 80% |
+| Crapper (CRAP score) | coverlet (coverage, `src/coverlet.runsettings`) + ReportGenerator (merge) + `scripts/crap.py` | every method CRAP < 10 |
+| Dryer (duplication) | jscpd (`.jscpd.json`) | no clones reported (C#, min 50 tokens) |
+| Mutator (mutation testing) | Stryker.NET (`stryker-config.json`) | no surviving mutants left unexplained; break below 80% |
 
 ### Local database (Docker)
 

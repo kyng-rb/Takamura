@@ -1,0 +1,20 @@
+{
+  "stryker-config": {
+    "reporters": [
+      "progress",
+      "html",
+      "json"
+    ],
+    "thresholds": {
+      "high": 100,
+      "low": 90,
+      "break": 80
+    },
+    "mutate": [
+      "!**/Migrations/**",
+      "!**/obj/**"
+    ],
+    "coverage-analysis": "perTest",
+    "additional-timeout": 60000
+  }
+}

@@ -11,7 +11,9 @@ src/
   Takamura.sln
   Takamura.Application/          # All logic and infrastructure: features, entities, EF Core, database
   Takamura.API/                  # Presentation only: HTTP endpoints over Application
-  Takamura.Application.Tests/    # Tests, mirroring Application's folders
+  Takamura.Application.Tests/    # Tests of the actions, mirroring Application's folders
+  Takamura.API.Tests/            # Tests through HTTP: the real API in memory over a Testcontainers SQL Server
+  Directory.Build.props          # Settings every project shares: net11.0, nullable, warnings as errors, analyzers
 ```
 
 - **Application** owns the business rules, the entities, the `DbContext`, migrations and every other piece of infrastructure.
@@ -50,7 +52,7 @@ Takamura.API/
         CreateBillRequest.cs
       Retrieve/
         RetrieveBillsEndpoint.cs
-  Common/                        # Result → HTTP mapping, problem details
+  Common/                        # ResultExtensions.ToHttp: Result → HTTP status and problem details
 
 Takamura.Application.Tests/
   Features/
@@ -120,7 +122,7 @@ There are two calls per feature because ASP.NET Core registers services before t
 
 ## Tests
 
-`Takamura.Application.Tests` mirrors the folders of Application. Each action gets its tests before its code (`ub-mode`). Tests call `Handle` the way the API does and check what a user would see. Integration tests start their own SQL Server with Testcontainers, never Azure and never the local development database (NFR-TEST-02). Quality gates (CRAP, duplication, mutation) are listed in `CLAUDE.md` (NFR-TEST-06).
+`Takamura.Application.Tests` mirrors the folders of Application. Each action gets its tests before its code (`ub-mode`). Tests call `Handle` the way the API does and check what a user would see. Integration tests start their own SQL Server with Testcontainers, never Azure and never the local development database (NFR-TEST-02). `Takamura.API.Tests` checks what only HTTP shows (status codes, problem details, routes) through `TakamuraApi`, the real API in memory, sharing one throwaway SQL Server per run (`SqlServerFixture`). Test names read as sentences with underscores. Quality gates (CRAP, duplication, mutation) are listed in `CLAUDE.md` and run with `scripts/quality.sh` (NFR-TEST-06).
 
 ## Adding to the architecture
 
