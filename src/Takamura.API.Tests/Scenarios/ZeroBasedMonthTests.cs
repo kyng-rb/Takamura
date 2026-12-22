@@ -46,7 +46,9 @@ public sealed class ZeroBasedMonthTests(SqlServerFixture sql) : IDisposable
         var overview = await client.GetFromJsonAsync<JsonElement>(Route("months?year=2026&month=12"));
         var closed = await client.Send(HttpMethod.Post, new Uri($"/api/months/{monthId}/close", UriKind.Relative), $"\"{overview.GetProperty("month").GetProperty("rowVersion").GetString()}\"");
         var balances = await client.GetFromJsonAsync<JsonElement>(Route("balances?year=2026&month=12"));
-        var january = await client.GetFromJsonAsync<JsonElement>(Route("months?year=2027&month=1"));
+        var cash = await client.GetFromJsonAsync<JsonElement>(Route("cash-balance?year=2026&month=12"));
+        var yearToDate = await client.GetFromJsonAsync<JsonElement>(Route("year-to-date?year=2026"));
+        var future = await client.GetAsync(Route("cash-balance?year=2100&month=1"));
 
         Assert.Equal("Comida is overspent by $20.00 in 2026-12", (await bill.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("warnings")[0].GetString());
         Assert.Equal(0m, (await cover.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("leftToAssign").GetDecimal());
@@ -56,8 +58,10 @@ public sealed class ZeroBasedMonthTests(SqlServerFixture sql) : IDisposable
         Assert.Equal((1200m, 320m, 880m), (december.GetProperty("totals").GetProperty("assigned").GetDecimal(), december.GetProperty("totals").GetProperty("spent").GetDecimal(), december.GetProperty("totals").GetProperty("available").GetDecimal()));
         Assert.Equal(0m, december.GetProperty("categories")[0].GetProperty("subCategories")[0].GetProperty("available").GetDecimal());
 
-        // Conservation (catalog §4.4): pool + left to assign + envelopes = money in − money spent.
-        Assert.Equal(1500m - 320m, january.GetProperty("pool").GetProperty("balance").GetDecimal() + 0m + 880m);
+        // Conservation (catalog §4.4): pool + left to assign + envelopes = money in − money spent (UC-044).
+        Assert.Equal((300m, 0m, 880m, 1500m - 320m), (cash.GetProperty("pool").GetDecimal(), cash.GetProperty("unassigned").GetDecimal(), cash.GetProperty("regular").GetDecimal() + cash.GetProperty("saving").GetDecimal(), cash.GetProperty("total").GetDecimal()));
+        Assert.Equal((12, 1200m, 320m), (yearToDate.GetProperty("throughMonth").GetInt32(), yearToDate.GetProperty("totals").GetProperty("assignedYtd").GetDecimal(), yearToDate.GetProperty("totals").GetProperty("spentYtd").GetDecimal()));
+        await ProblemAssert.Is(future, HttpStatusCode.BadRequest, "Month must not be in the future");
     }
 
     public void Dispose() => _api.Dispose();

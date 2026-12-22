@@ -1,5 +1,4 @@
 using FluentResults;
-using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Categories;
@@ -50,11 +49,7 @@ public sealed class RetrieveBalancesService(TakamuraDbContext db, BudgetAccess a
 
     private async Task<BalanceReport> Read(RetrieveBalancesInput input, List<YearMonth> months, CancellationToken cancellationToken)
     {
-        var tree = await db.SubCategories.AsNoTracking()
-            .Where(s => s.Category.BudgetId == input.BudgetId)
-            .Select(s => new Envelope(s.Id, s.Description, s.Type, s.IsArchived, s.SortOrder, s.CategoryId, s.Category.Description, s.Category.SortOrder))
-            .ToListAsync(cancellationToken);
-        tree = [.. tree.OrderBy(e => e.CategoryOrder).ThenBy(e => e.Category, StringComparer.CurrentCulture).ThenBy(e => e.Order).ThenBy(e => e.Name, StringComparer.CurrentCulture)];
+        var tree = await EnvelopeTree.Load(db, input.BudgetId, cancellationToken);
         var ledger = await balances.Envelopes(input.BudgetId, months[^1], cancellationToken);
 
         // C12: an archived envelope shows only while it still holds money (or owes it) in a returned month.
@@ -62,12 +57,12 @@ public sealed class RetrieveBalancesService(TakamuraDbContext db, BudgetAccess a
         return new BalanceReport("USD", [.. months.Select(m => Month(m, tree, listed, ledger, input.OverspentOnly))]);
     }
 
-    private static MonthBalances Month(YearMonth month, List<Envelope> tree, List<Envelope> listed, EnvelopeLedger ledger, bool overspentOnly)
+    private static MonthBalances Month(YearMonth month, List<EnvelopeNode> tree, List<EnvelopeNode> listed, EnvelopeLedger ledger, bool overspentOnly)
     {
         var all = tree.Select(e => Row(e, ledger.Month(e.Id, month))).ToList();
         var shown = listed.Select(e => (Envelope: e, Row: Row(e, ledger.Month(e.Id, month)))).Where(r => !overspentOnly || r.Row.Overspent).ToList();
-        var categories = shown.GroupBy(r => (r.Envelope.CategoryId, r.Envelope.Category))
-            .Select(g => new CategoryBalances(g.Key.CategoryId, g.Key.Category, [.. g.Select(r => r.Row)], Totals(g.Select(r => r.Row))))
+        var categories = EnvelopeTree.ByCategory(shown)
+            .Select(g => new CategoryBalances(g.Key.CategoryId, g.Key.Category, [.. g], Totals(g)))
             .ToList();
         var byType = all.GroupBy(r => r.Type).OrderBy(g => g.Key)
             .Select(g => new TypeTotals(g.Key, g.Sum(r => r.Assigned), g.Sum(r => r.Spent), g.Sum(r => r.Available)))
@@ -75,7 +70,7 @@ public sealed class RetrieveBalancesService(TakamuraDbContext db, BudgetAccess a
         return new MonthBalances(month.Year, month.Month, categories, byType, Totals(all));
     }
 
-    private static EnvelopeBalance Row(Envelope envelope, EnvelopeMonth balance) => new(
+    private static EnvelopeBalance Row(EnvelopeNode envelope, EnvelopeMonth balance) => new(
         envelope.Id, envelope.Name, envelope.Type, envelope.IsArchived, balance.CarriedIn, balance.Assigned, balance.Spent, balance.Available,
         balance.Overspent, balance.OverspentSince?.ToString());
 
@@ -84,6 +79,4 @@ public sealed class RetrieveBalancesService(TakamuraDbContext db, BudgetAccess a
         var list = rows.ToList();
         return new BalanceTotals(list.Sum(r => r.Assigned), list.Sum(r => r.Spent), list.Sum(r => r.Available));
     }
-
-    private sealed record Envelope(int Id, string Name, SubCategoryType Type, bool IsArchived, int Order, int CategoryId, string Category, int CategoryOrder);
 }

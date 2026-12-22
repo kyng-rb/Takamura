@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
+using Takamura.Application.Features.Balances.CashBalance;
 using Takamura.Application.Features.Balances.Retrieve;
+using Takamura.Application.Features.Balances.YearToDate;
 
 namespace Takamura.Application.Features.Balances;
 
@@ -9,6 +11,8 @@ public static class BalancesModule
     {
         services.AddScoped<BalanceCalculator>();
         services.AddScoped<RetrieveBalancesService>();
+        services.AddScoped<RetrieveYearToDateService>();
+        services.AddScoped<RetrieveCashBalanceService>();
         return services;
     }
 }
