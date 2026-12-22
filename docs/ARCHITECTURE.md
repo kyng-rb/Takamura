@@ -72,7 +72,7 @@ Code used by a single action lives in that action's directory. Code moves up to 
 
 ### Actions
 
-Each subdirectory is one action, named with an English verb: `Create`, `Retrieve`, `Update`, `Delete`. Use the use case's own verb when it names one (`Assign`, `Move`, `Split`).
+Each subdirectory is one action, named with an English verb: `Create`, `Retrieve`, `Update`, `Delete`. Use the use case's own verb when it names one (`Assign`, `Copy`, `Close`).
 
 In Application, an action is one file, `<Verb><Thing>Service.cs`, that holds:
 
@@ -88,6 +88,8 @@ Rules:
 - Reads use `AsNoTracking()` and project with `Select`. Writes that touch several rows are atomic (NFR-DATA-04).
 
 In API, an action is `<Verb><Thing>Endpoint.cs`, a static class with `Map(RouteGroupBuilder group)`, plus `<Verb><Thing>Request.cs` when the body or route needs mapping to the input. The endpoint maps the service's `Result` to HTTP and declares every response type and its OpenAPI metadata (NFR-API-04).
+
+Routes have at most three `/` (DEC-019). A feature maps two route groups: `api/budgets/{id}/<plural>` for listing and creating, and `api/<plural>/{recordId}` for reading, changing and deleting one record (`api/budgets/{id}/bills` and `api/bills/{billId}`). An action on a record is one word after its id (`api/months/{monthBudgetId}/close`). Years, months and other values that are not ids go in the body or the query.
 
 ## Across features
 

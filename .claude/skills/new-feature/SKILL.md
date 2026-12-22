@@ -1,6 +1,6 @@
 ---
 name: new-feature
-description: Build a new Takamura feature or action (e.g. Bills/Create) as a vertical slice in Application and API, in ub-mode. Use when adding an endpoint, an action to an existing feature, or a new business area (budgets, categories, bills, assignments, moves, balances...). Prefer this over generic API-design or implementation skills (e.g. agent-skills:api-and-interface-design) in Takamura.
+description: Build a new Takamura feature or action (e.g. Bills/Create) as a vertical slice in Application and API, in ub-mode. Use when adding an endpoint, an action to an existing feature, or a new business area (budgets, categories, bills, assignments, pool entries, balances...). Prefer this over generic API-design or implementation skills (e.g. agent-skills:api-and-interface-design) in Takamura.
 ---
 
 # New feature or action
