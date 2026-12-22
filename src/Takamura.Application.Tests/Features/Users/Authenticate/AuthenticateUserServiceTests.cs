@@ -22,6 +22,23 @@ public sealed class AuthenticateUserServiceTests(SqlServerFixture sql)
     }
 
     [Fact]
+    public async Task An_unknown_person_on_a_route_that_takes_an_invitation_waits_as_a_newcomer_without_an_account()
+    {
+        var subject = TestUsers.NewSubject();
+        var email = TestUsers.NewEmail();
+        await using var db = sql.CreateContext(new CurrentUser());
+        var currentUser = new CurrentUser();
+
+        var result = await new AuthenticateUserService(db, currentUser, Options.Create(new UsersOptions()))
+            .Handle(new(subject, $" {email} ", "  ", MayJoin: true), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(currentUser.SignedInId);
+        Assert.Equal(new Newcomer(subject, email, email.Split('@')[0]), currentUser.Newcomer);
+        Assert.False(await db.Users.AnyAsync(u => u.ExternalSubject == subject));
+    }
+
+    [Fact]
     public async Task A_new_email_in_the_token_updates_the_user_but_the_display_name_stays_theirs()
     {
         var subject = TestUsers.NewSubject();

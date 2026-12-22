@@ -19,10 +19,21 @@ public sealed class AuthenticateUserFilter(string subjectClaim) : IEndpointFilte
             return Results.Problem(statusCode: StatusCodes.Status401Unauthorized);
         }
 
-        var input = new AuthenticateUserInput(subject, Claim(http.User, "email"), Claim(http.User, "name"));
+        var mayJoin = http.GetEndpoint()?.Metadata.GetMetadata<TakesInvitation>() is not null;
+        var input = new AuthenticateUserInput(subject, Claim(http.User, "email"), Claim(http.User, "name"), mayJoin);
         var result = await http.RequestServices.GetRequiredService<AuthenticateUserService>().Handle(input, http.RequestAborted);
         return result.IsSuccess ? await next(context) : result.ToHttp();
     }
 
     private static string? Claim(ClaimsPrincipal user, string type) => user.FindFirst(type)?.Value;
+}
+
+/// <summary>Marks the routes a person with no account may call, holding an invitation (UC-004); every other route answers them 403.</summary>
+public sealed class TakesInvitation
+{
+    public static readonly TakesInvitation Instance = new();
+
+    private TakesInvitation()
+    {
+    }
 }

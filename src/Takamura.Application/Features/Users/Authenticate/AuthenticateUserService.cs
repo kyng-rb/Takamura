@@ -6,8 +6,8 @@ using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Users.Authenticate;
 
-/// <summary>What the validated token says about the caller (UC-001).</summary>
-public sealed record AuthenticateUserInput(string Subject, string? Email, string? Name);
+/// <summary>What the validated token says about the caller (UC-001); <paramref name="MayJoin"/> on the routes that take an invitation (UC-004).</summary>
+public sealed record AuthenticateUserInput(string Subject, string? Email, string? Name, bool MayJoin = false);
 
 /// <summary>
 /// UC-001 steps 3–4: finds the user by subject, or creates them when their email is allowed (A1, A2), and signs them in.
@@ -18,6 +18,12 @@ public sealed class AuthenticateUserService(TakamuraDbContext db, CurrentUser cu
     {
         var email = input.Email?.Trim() ?? string.Empty;
         var user = await FindBySubject(input.Subject, cancellationToken);
+        if (user is null && input.MayJoin && !IsAllowed(email))
+        {
+            currentUser.Introduce(new Newcomer(input.Subject, email, DisplayName(input.Name, email)));
+            return Result.Ok();
+        }
+
         var signedIn = user is null
             ? await SignUp(input, email, cancellationToken)
             : await SignInKnown(user, email, cancellationToken);
@@ -30,7 +36,7 @@ public sealed class AuthenticateUserService(TakamuraDbContext db, CurrentUser cu
         return signedIn.ToResult();
     }
 
-    // A1: invite-only. Accepting an invitation as a first sign-in comes with UC-004 (build order step 7).
+    // A1: invite-only; anyone else gets an account by accepting an invitation (UC-004).
     private async Task<Result<int>> SignUp(AuthenticateUserInput input, string email, CancellationToken cancellationToken)
     {
         if (!IsAllowed(email))
@@ -38,7 +44,7 @@ public sealed class AuthenticateUserService(TakamuraDbContext db, CurrentUser cu
             return Result.Fail(new ForbiddenError("You need an invitation to use Takamura"));
         }
 
-        return (await Create(input.Subject, email, DisplayName(input.Name, email), cancellationToken)).Id;
+        return (await UserAccounts.Create(db, new Newcomer(input.Subject, email, DisplayName(input.Name, email)), cancellationToken)).Id;
     }
 
     // Step 4: a new email in the token replaces the stored one; the display name is not touched.
@@ -84,22 +90,5 @@ public sealed class AuthenticateUserService(TakamuraDbContext db, CurrentUser cu
     {
         var displayName = string.IsNullOrWhiteSpace(name) ? email.Split('@')[0] : name.Trim();
         return displayName.Length > User.MaxDisplayNameLength ? displayName[..User.MaxDisplayNameLength] : displayName;
-    }
-
-    // A4: when two first requests race, the loser reads the row the winner created.
-    private async Task<User> Create(string subject, string email, string displayName, CancellationToken cancellationToken)
-    {
-        var user = User.Create(subject, email, displayName);
-        db.Users.Add(user);
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-            return user;
-        }
-        catch (DbUpdateException exception) when (exception.IsUniqueViolation())
-        {
-            db.ChangeTracker.Clear();
-            return await db.Users.SingleAsync(u => u.ExternalSubject == subject, cancellationToken);
-        }
     }
 }

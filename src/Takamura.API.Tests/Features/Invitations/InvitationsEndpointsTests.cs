@@ -38,5 +38,36 @@ public sealed class InvitationsEndpointsTests(SqlServerFixture sql) : IDisposabl
         Assert.Single(filtered.EnumerateArray());
     }
 
+    [Fact]
+    public async Task A_newcomer_can_only_answer_an_invitation_and_accepting_gives_them_an_account()
+    {
+        var me = await TestUsers.Create(sql);
+        var budget = await TestBudgets.Create(sql, me, "Casa");
+        var owner = await _api.CreateClient(sql, me);
+        var list = new Uri($"/api/budgets/{budget}/invitations", UriKind.Relative);
+        var token = await Token(await owner.PostAsJsonAsync(list, new { email = "luis@example.com", role = "Editor" }));
+        var declined = await Token(await owner.PostAsJsonAsync(list, new { email = "rosa@example.com", role = "Viewer" }));
+        var luis = _api.CreateClient(TestTokens.For(TestUsers.NewSubject(), "luis.trabajo@example.com", "Luis"));
+        var rosa = _api.CreateClient(TestTokens.For(TestUsers.NewSubject(), TestUsers.NewEmail(), "Rosa"));
+        var profile = new Uri("/api/me", UriKind.Relative);
+
+        var before = await luis.GetAsync(profile);
+        var blank = await luis.PostAsJsonAsync(new Uri("/api/invitations/accept", UriKind.Relative), new { token = " " });
+        var accepted = await luis.PostAsJsonAsync(new Uri("/api/invitations/accept", UriKind.Relative), new { token });
+        var refused = await rosa.PostAsJsonAsync(new Uri("/api/invitations/decline", UriKind.Relative), new { token = declined });
+
+        await ProblemAssert.Is(before, HttpStatusCode.Forbidden, "You need an invitation to use Takamura");
+        await ProblemAssert.Is(blank, HttpStatusCode.BadRequest, "Token is required");
+        var joined = await accepted.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal((budget, "Casa", "Editor"), (joined.GetProperty("budgetId").GetInt32(), joined.GetProperty("title").GetString(), joined.GetProperty("role").GetString()));
+        Assert.Equal("luis.trabajo@example.com", (await luis.GetFromJsonAsync<JsonElement>(profile)).GetProperty("email").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await luis.GetAsync(new Uri($"/api/budgets/{budget}", UriKind.Relative))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await rosa.GetAsync(profile)).StatusCode);
+    }
+
     public void Dispose() => _api.Dispose();
+
+    private static async Task<string> Token(HttpResponseMessage created) =>
+        (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
 }

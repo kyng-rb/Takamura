@@ -68,6 +68,13 @@ public sealed class BudgetInvitation : EntityBase, IBudgetRow
 
     public static byte[] Hash(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
 
+    /// <summary>UC-004: only a pending invitation that has not expired can be answered.</summary>
+    public bool IsOpen(DateTime now) => State == InvitationState.Pending && ExpiresAt > now;
+
+    public void Accept() => State = InvitationState.Accepted;
+
+    public void Decline() => State = InvitationState.Declined;
+
     public InvitationStatus StatusAt(DateTime now) => State switch
     {
         InvitationState.Pending when ExpiresAt <= now => InvitationStatus.Expired,

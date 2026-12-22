@@ -32,6 +32,9 @@ public sealed class BudgetMember : EntityBase
         Role = role;
     }
 
+    private BudgetMember(int budgetId, int userId, BudgetRole role)
+        : this(userId, role) => BudgetId = budgetId;
+
     public int BudgetId { get; private set; }
 
     public int UserId { get; private set; }
@@ -39,4 +42,7 @@ public sealed class BudgetMember : EntityBase
     public BudgetRole Role { get; private set; }
 
     internal static BudgetMember Owner(int userId) => new(userId, BudgetRole.Owner);
+
+    /// <summary>UC-004: joining through an invitation.</summary>
+    internal static BudgetMember Join(int budgetId, int userId, BudgetRole role) => new(budgetId, userId, role);
 }
