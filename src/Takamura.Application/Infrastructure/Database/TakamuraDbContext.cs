@@ -1,10 +1,62 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Takamura.Application.Common;
+using Takamura.Application.Features.Users;
 
 namespace Takamura.Application.Infrastructure.Database;
 
-/// <summary>The one DbContext. Each feature's IEntityTypeConfiguration lives next to its entity and is applied here.</summary>
-public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> options) : DbContext(options)
+/// <summary>
+/// The one DbContext. Each feature's IEntityTypeConfiguration lives next to its entity and is applied here;
+/// the conventions every entity shares are set once here (docs/ARCHITECTURE.md, Database).
+/// </summary>
+public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> options, CurrentUser currentUser) : DbContext(options)
 {
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    /// <summary>Hides deleted rows from every read (C6, NFR-DATA-07).</summary>
+    public const string SoftDeleteFilter = "SoftDelete";
+
+    public DbSet<User> Users => Set<User>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<string>().HaveMaxLength(100);
+        configurationBuilder.Properties<Enum>().HaveConversion<string>().HaveMaxLength(20).AreUnicode(false);
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(TakamuraDbContext).Assembly);
+
+        foreach (var type in modelBuilder.Model.GetEntityTypes().Select(t => t.ClrType).Where(t => t.IsAssignableTo(typeof(EntityBase))))
+        {
+            var entity = modelBuilder.Entity(type);
+            entity.Property(nameof(EntityBase.RowVersion)).IsRowVersion();
+            entity.HasQueryFilter(SoftDeleteFilter, NotDeleted(type));
+        }
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        foreach (var entry in ChangeTracker.Entries<EntityBase>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.Entity.MarkCreated(now, currentUser.SignedInId);
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.MarkUpdated(now, currentUser.SignedInId);
+            }
+        }
+
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private static LambdaExpression NotDeleted(Type type)
+    {
+        var entity = Expression.Parameter(type, "entity");
+        var status = Expression.Property(entity, nameof(EntityBase.Status));
+        return Expression.Lambda(Expression.NotEqual(status, Expression.Constant(EntityStatus.Deleted)), entity);
+    }
 }

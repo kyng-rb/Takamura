@@ -1,4 +1,5 @@
 using System.Net;
+using Takamura.Application.Tests;
 
 namespace Takamura.API.Tests.Health;
 

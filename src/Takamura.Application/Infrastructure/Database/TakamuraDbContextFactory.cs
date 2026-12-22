@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Takamura.Application.Features.Users;
 
 namespace Takamura.Application.Infrastructure.Database;
 
@@ -13,6 +14,6 @@ public sealed class TakamuraDbContextFactory : IDesignTimeDbContextFactory<Takam
         var connectionString = Environment.GetEnvironmentVariable(EnvironmentVariable)
             ?? throw new InvalidOperationException($"{EnvironmentVariable} is required");
         var options = new DbContextOptionsBuilder<TakamuraDbContext>().UseSqlServer(connectionString).Options;
-        return new TakamuraDbContext(options);
+        return new TakamuraDbContext(options, new CurrentUser());
     }
 }

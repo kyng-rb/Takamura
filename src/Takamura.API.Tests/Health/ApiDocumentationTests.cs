@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Takamura.Application.Tests;
 
 namespace Takamura.API.Tests.Health;
 
