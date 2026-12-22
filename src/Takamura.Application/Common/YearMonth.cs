@@ -22,18 +22,22 @@ public readonly record struct YearMonth(int Year, int Month) : IComparable<YearM
 
     public static bool operator >=(YearMonth left, YearMonth right) => left.CompareTo(right) >= 0;
 
-    /// <summary>Checks a month that came from outside; both errors together when both parts are wrong (C8).</summary>
-    public static Result<YearMonth> Create(int year, int month)
+    /// <summary>
+    /// Checks a month that came from outside; both errors together when both parts are wrong (C8).
+    /// <paramref name="label"/> names which month it is ("Due month must be between 1 and 12").
+    /// </summary>
+    public static Result<YearMonth> Create(int year, int month, string? label = null)
     {
+        var (monthName, yearName) = label is null ? ("Month", "Year") : ($"{label} month", $"{label} year");
         var errors = new List<string>();
         if (Math.Clamp(month, 1, 12) != month)
         {
-            errors.Add("Month must be between 1 and 12");
+            errors.Add($"{monthName} must be between 1 and 12");
         }
 
         if (!IsYear(year))
         {
-            errors.Add($"Year must be between {FirstYear} and {LastYear}");
+            errors.Add($"{yearName} must be between {FirstYear} and {LastYear}");
         }
 
         return errors.Count == 0 ? new YearMonth(year, month) : Result.Fail(errors);
@@ -44,6 +48,11 @@ public readonly record struct YearMonth(int Year, int Month) : IComparable<YearM
     public static YearMonth Of(DateOnly date) => new(date.Year, date.Month);
 
     public YearMonth Next() => FromIndex(Index + 1);
+
+    public YearMonth Plus(int months) => FromIndex(Index + months);
+
+    /// <summary>Whole months from <paramref name="earlier"/> to this one: 0 for the same month, negative when earlier is later.</summary>
+    public int MonthsSince(YearMonth earlier) => Index - earlier.Index;
 
     public YearMonth Previous() => FromIndex(Index - 1);
 

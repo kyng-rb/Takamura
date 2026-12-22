@@ -41,12 +41,8 @@ public sealed class RetrieveMonthService(TakamuraDbContext db, BudgetAccess acce
         return allowed.IsFailed ? allowed : await Read(input.BudgetId, month.Value, cancellationToken);
     }
 
-    private Result<YearMonth> Month(RetrieveMonthInput input) => (input.Year, input.Month) switch
-    {
-        (null, null) => Calendar.ThisMonth(time),
-        ({ } year, { } month) => YearMonth.Create(year, month),
-        _ => Result.Fail("Year and month go together"),
-    };
+    private Result<YearMonth> Month(RetrieveMonthInput input) =>
+        Calendar.Month(input.Year, input.Month, Calendar.ThisMonth(time));
 
     private async Task<MonthOverview> Read(int budgetId, YearMonth month, CancellationToken cancellationToken)
     {

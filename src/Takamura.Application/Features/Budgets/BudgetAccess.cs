@@ -27,6 +27,10 @@ public sealed class BudgetAccess(TakamuraDbContext db, ICurrentUser currentUser)
         return allowed.IsFailed ? allowed : await read();
     }
 
+    /// <summary>A read of one month asked for from outside (<c>?year&amp;month</c>): the month's errors first, then membership, then <paramref name="read"/>.</summary>
+    public Task<Result<T>> Read<T>(int budgetId, Result<YearMonth> month, Func<YearMonth, Task<T>> read, CancellationToken cancellationToken) =>
+        Read(budgetId, [.. month.Errors.Select(e => e.Message)], async () => Result.Ok(await read(month.ValueOrDefault)), cancellationToken);
+
     /// <summary>Money rows and categories: Owner and Editor, in a budget that isn't archived.</summary>
     public async Task<Result> CanWrite(int budgetId, CancellationToken cancellationToken)
     {

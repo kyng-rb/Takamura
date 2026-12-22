@@ -17,21 +17,21 @@ public static class Money
 
     /// <summary>
     /// An amount that came from outside (C8): present, allowed by <paramref name="isAllowed"/> (else "Amount {rule}"), and in cents.
-    /// <paramref name="where"/> names the item or line ("on line 3").
+    /// <paramref name="where"/> names the item or line ("on line 3"); <paramref name="field"/> names the amount when it is not just "Amount".
     /// </summary>
-    public static Result<decimal> Amount(decimal? amount, Func<decimal, bool> isAllowed, string rule, string where = "")
+    public static Result<decimal> Amount(decimal? amount, Func<decimal, bool> isAllowed, string rule, string where = "", string field = "Amount")
     {
         if (amount is not { } value)
         {
-            return Result.Fail($"Amount is required{where}");
+            return Result.Fail($"{field} is required{where}");
         }
 
         if (!isAllowed(value))
         {
-            return Result.Fail($"Amount {rule}{where}");
+            return Result.Fail($"{field} {rule}{where}");
         }
 
-        return HasCents(value) ? value : Result.Fail($"Amount can have at most {Decimals} decimal places{where}");
+        return HasCents(value) ? value : Result.Fail($"{field} can have at most {Decimals} decimal places{where}");
     }
 
     /// <summary>The one rounding rule (C4, NFR-DATA-02).</summary>

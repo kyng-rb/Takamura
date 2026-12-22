@@ -11,6 +11,14 @@ public static class Calendar
 
     public static YearMonth ThisMonth(TimeProvider time) => YearMonth.Of(Today(time));
 
+    /// <summary>A month asked for by year and month together, or <paramref name="now"/> when neither is sent (C5).</summary>
+    public static Result<YearMonth> Month(int? year, int? month, YearMonth now) => (year, month) switch
+    {
+        (null, null) => now,
+        ({ } y, { } m) => YearMonth.Create(y, m),
+        _ => Result.Fail("Year and month go together"),
+    };
+
     /// <summary>The date of something that already happened: a bill or a pool entry (C5).</summary>
     public static Result<DateOnly> Past(DateOnly? date, DateOnly today)
     {

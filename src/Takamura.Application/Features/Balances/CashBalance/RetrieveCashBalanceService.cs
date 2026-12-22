@@ -36,16 +36,11 @@ public sealed class RetrieveCashBalanceService(TakamuraDbContext db, BudgetAcces
     public async Task<Result<CashBalance>> Handle(RetrieveCashBalanceInput input, CancellationToken cancellationToken)
     {
         var month = Month(input, Calendar.ThisMonth(time));
-        return await access.Read(
-            input.BudgetId, [.. month.Errors.Select(e => e.Message)], async () => Result.Ok(await Read(input.BudgetId, month.ValueOrDefault, cancellationToken)), cancellationToken);
+        return await access.Read(input.BudgetId, month, m => Read(input.BudgetId, m, cancellationToken), cancellationToken);
     }
 
-    private static Result<YearMonth> Month(RetrieveCashBalanceInput input, YearMonth now) => (input.Year, input.Month) switch
-    {
-        (null, null) => now,
-        ({ } year, { } month) => YearMonth.Create(year, month).Bind(m => m > now ? Result.Fail<YearMonth>("Month must not be in the future") : m),
-        _ => Result.Fail("Year and month go together"),
-    };
+    private static Result<YearMonth> Month(RetrieveCashBalanceInput input, YearMonth now) =>
+        Calendar.Month(input.Year, input.Month, now).Bind(m => m > now ? Result.Fail<YearMonth>("Month must not be in the future") : m);
 
     private async Task<CashBalance> Read(int budgetId, YearMonth month, CancellationToken cancellationToken)
     {

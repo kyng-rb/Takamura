@@ -16,7 +16,7 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222190441_AddMoney";
+    public override string LastMigrationId => "20261222202245_AddSinkingFunds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -544,6 +544,92 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Takamura.Application.Features.SinkingFunds.SinkingFundTarget", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("BudgetId")
+                    .HasColumnType("int");
+
+                b.Property<int?>("ClosedMonth")
+                    .HasColumnType("int");
+
+                b.Property<int?>("ClosedYear")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("CreatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<int>("DueMonth")
+                    .HasColumnType("int");
+
+                b.Property<int>("DueYear")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("LastUpdateAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("LastUpdatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Recurrence")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<int>("StartMonth")
+                    .HasColumnType("int");
+
+                b.Property<int>("StartYear")
+                    .HasColumnType("int");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.Property<int>("SubCategoryId")
+                    .HasColumnType("int");
+
+                b.Property<decimal>("TargetAmount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BudgetId");
+
+                b.HasIndex("SubCategoryId")
+                    .IsUnique()
+                    .HasFilter("[State] = 'Active' AND [Status] <> 'Deleted'");
+
+                b.ToTable("SinkingFundTargets", t =>
+                    {
+                        t.HasCheckConstraint("CK_SinkingFundTargets_TargetAmount", "[TargetAmount] > 0");
+                    });
+            });
+
         modelBuilder.Entity("Takamura.Application.Features.Users.User", b =>
             {
                 var id = b.Property<int>("Id")
@@ -716,6 +802,25 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Budget");
+            });
+
+        modelBuilder.Entity("Takamura.Application.Features.SinkingFunds.SinkingFundTarget", b =>
+            {
+                b.HasOne("Takamura.Application.Features.Budgets.Budget", "Budget")
+                    .WithMany()
+                    .HasForeignKey("BudgetId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Takamura.Application.Features.Categories.SubCategory", "SubCategory")
+                    .WithMany()
+                    .HasForeignKey("SubCategoryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Budget");
+
+                b.Navigation("SubCategory");
             });
 
         modelBuilder.Entity("Takamura.Application.Features.Bills.Bill", b =>

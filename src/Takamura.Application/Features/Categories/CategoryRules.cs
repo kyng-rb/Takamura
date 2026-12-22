@@ -59,6 +59,7 @@ internal static class CategoryRules
         var ids = envelopes.Select(s => s.Id).ToList();
         var used = await db.Allocations.Where(a => ids.Contains(a.SubCategoryId)).Select(a => a.SubCategoryId)
             .Union(db.BillLines.Where(l => ids.Contains(l.SubCategoryId)).Select(l => l.SubCategoryId))
+            .Union(db.SinkingFundTargets.Where(t => ids.Contains(t.SubCategoryId)).Select(t => t.SubCategoryId))
             .ToListAsync(cancellationToken);
         var errors = envelopes.Where(s => used.Contains(s.Id)).Select(s => $"SubCategory {s.Description} has records; archive it instead").ToList();
         return errors.Count > 0 ? Result.Fail(errors) : Result.Ok();

@@ -2,6 +2,7 @@ using FluentResults;
 using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Balances;
+using Takamura.Application.Features.SinkingFunds;
 using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Bills;
@@ -76,14 +77,14 @@ internal static class BillDrafts
 
     /// <summary>The bill as saved, in dollars, with a warning per envelope it leaves overspent (C11).</summary>
     public static async Task<RecordedBill> Read(
-        BalanceCalculator balances, Bill bill, IReadOnlyDictionary<int, string> envelopes, decimal rate, CancellationToken cancellationToken)
+        TakamuraDbContext db, BalanceCalculator balances, Bill bill, IReadOnlyDictionary<int, string> envelopes, decimal rate, YearMonth now, CancellationToken cancellationToken)
     {
         var saved = bill.Lines.OrderBy(l => l.Position).ToList();
         var originals = saved.Select(l => l.OriginalAmount).ToList();
         var usd = BillConversion.ToUsd(originals, rate);
         var lines = saved.Zip(usd, (l, amount) =>
             new RecordedBillLine(l.Position, l.SubCategoryId, envelopes[l.SubCategoryId], l.Description, l.Quantity, l.OriginalAmount, amount)).ToList();
-        var warnings = await Warnings(balances, bill.BudgetId, bill.Date, lines, cancellationToken);
+        List<string> warnings = [.. await Warnings(balances, bill.BudgetId, bill.Date, lines, cancellationToken), .. await Due(db, lines, now, cancellationToken)];
         return new RecordedBill(
             bill.Id, bill.Date, bill.Merchant, bill.Description, bill.Currency, originals.Sum(), usd.Sum(), RowVersions.Format(bill.RowVersion), warnings, lines);
     }
@@ -98,6 +99,16 @@ internal static class BillDrafts
 
     private static NewBillLine ToLine(BillLineInput line) =>
         new(line.SubCategoryId!.Value, line.Amount!.Value, BillFields.Optional(line.Description, string.Empty).Value, line.Quantity);
+
+    // UC-025, UC-037: a payment from a fund whose active cycle is due this month or earlier; closing it is a separate call.
+    private static async Task<IEnumerable<string>> Due(TakamuraDbContext db, IReadOnlyList<RecordedBillLine> lines, YearMonth now, CancellationToken cancellationToken)
+    {
+        var ids = lines.Select(l => l.SubCategoryId).Distinct().ToList();
+        var due = await db.SinkingFundTargets
+            .Where(t => ids.Contains(t.SubCategoryId) && t.State == CycleState.Active && (t.DueYear < now.Year || (t.DueYear == now.Year && t.DueMonth <= now.Month)))
+            .Select(t => t.SubCategoryId).ToListAsync(cancellationToken);
+        return lines.DistinctBy(l => l.SubCategoryId).Where(l => due.Contains(l.SubCategoryId)).Select(l => $"{l.SubCategory} is due; close the cycle after paying");
+    }
 
     private static async Task<List<string>> Warnings(
         BalanceCalculator balances, int budgetId, DateOnly date, IReadOnlyList<RecordedBillLine> lines, CancellationToken cancellationToken)

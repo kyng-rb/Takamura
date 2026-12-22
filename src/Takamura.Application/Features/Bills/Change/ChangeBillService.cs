@@ -37,7 +37,7 @@ public sealed class ChangeBillService(TakamuraDbContext db, BudgetAccess access,
 
             return checkedDraft.ToResult();
         }, cancellationToken);
-        return bill.IsFailed ? bill.ToResult() : await BillDrafts.Read(balances, bill.Value, envelopes, rate, cancellationToken);
+        return bill.IsFailed ? bill.ToResult() : await BillDrafts.Read(db, balances, bill.Value, envelopes, rate, Calendar.ThisMonth(time), cancellationToken);
     }
 
     private async Task<Result<(Dictionary<int, string> Envelopes, decimal Rate)>> Check(Bill bill, BillDraft draft, CancellationToken cancellationToken)

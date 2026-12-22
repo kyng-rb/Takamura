@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Balances;
 using Takamura.Application.Features.Budgets;
+using Takamura.Application.Features.SinkingFunds;
 using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Categories.ChangeSubCategory;
@@ -38,9 +39,24 @@ public sealed class ChangeSubCategoryService(TakamuraDbContext db, BudgetAccess 
             return named;
         }
 
-        subCategory.Classify(type ?? subCategory.Type);
-        return await Mark(subCategory, budgetId, input.Archived, cancellationToken);
+        var classified = await Classify(subCategory, type, cancellationToken);
+        return classified.IsSuccess ? await Mark(subCategory, budgetId, input.Archived, cancellationToken) : classified;
     }
+
+    // UC-012: only a sinking fund has a target, so it leaves that type only once its active target is gone.
+    private async Task<Result> Classify(SubCategory subCategory, SubCategoryType? type, CancellationToken cancellationToken)
+    {
+        if (LeavesSinkingFund(subCategory, type) && await FundTargets.Active(db, subCategory.Id).AnyAsync(cancellationToken))
+        {
+            return Result.Fail($"Remove the sinking-fund target of {subCategory.Description} first");
+        }
+
+        subCategory.Classify(type ?? subCategory.Type);
+        return Result.Ok();
+    }
+
+    private static bool LeavesSinkingFund(SubCategory subCategory, SubCategoryType? type) =>
+        subCategory.Type == SubCategoryType.SinkingFund && type is not null and not SubCategoryType.SinkingFund;
 
     private async Task<Result> Mark(SubCategory subCategory, int budgetId, bool? archived, CancellationToken cancellationToken) => archived switch
     {

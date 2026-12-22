@@ -1,3 +1,4 @@
+using Takamura.Application.Common;
 using FluentResults;
 
 namespace Takamura.Application.Features.Categories;
@@ -17,11 +18,5 @@ public static class SubCategoryTypes
         type is null ? SubCategoryType.Regular : ParseRequired(type);
 
     /// <summary>A filter or a change, where leaving it out is handled by the caller.</summary>
-    public static Result<SubCategoryType> ParseRequired(string type)
-    {
-        var name = Enum.GetNames<SubCategoryType>().FirstOrDefault(n => string.Equals(n, type.Trim(), StringComparison.OrdinalIgnoreCase));
-        return name is null
-            ? Result.Fail($"Type must be one of: {string.Join(", ", Enum.GetNames<SubCategoryType>())}")
-            : Enum.Parse<SubCategoryType>(name);
-    }
+    public static Result<SubCategoryType> ParseRequired(string type) => EnumNames.Parse<SubCategoryType>(type, "Type");
 }

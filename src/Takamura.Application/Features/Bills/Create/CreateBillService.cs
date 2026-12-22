@@ -33,6 +33,6 @@ public sealed class CreateBillService(TakamuraDbContext db, BudgetAccess access,
         var bill = Bill.Create(budgetId, draft.Date, draft.Merchant, draft.Description, draft.Currency, draft.Lines);
         db.Bills.Add(bill);
         await db.SaveChangesAsync(cancellationToken);
-        return await BillDrafts.Read(balances, bill, envelopes.Value, rate.Value, cancellationToken);
+        return await BillDrafts.Read(db, balances, bill, envelopes.Value, rate.Value, Calendar.ThisMonth(time), cancellationToken);
     }
 }

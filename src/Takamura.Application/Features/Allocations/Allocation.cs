@@ -15,25 +15,16 @@ public enum AllocationType
 }
 
 /// <summary>Planned money for one envelope in exactly one month (README Rule 1, DEC-005, UC-019). An amount of 0 is no allocation.</summary>
-public sealed class Allocation : EntityBase, IBudgetRow
+public sealed class Allocation : EnvelopeRow
 {
     private Allocation(int budgetId, int subCategoryId, int year, int month, decimal amount, string? description)
+        : base(budgetId, subCategoryId)
     {
-        BudgetId = budgetId;
-        SubCategoryId = subCategoryId;
         Year = year;
         Month = month;
         Amount = amount;
         Description = description;
     }
-
-    public int BudgetId { get; private set; }
-
-    public Budget Budget { get; private set; } = null!;
-
-    public int SubCategoryId { get; private set; }
-
-    public SubCategory SubCategory { get; private set; } = null!;
 
     public int Year { get; private set; }
 

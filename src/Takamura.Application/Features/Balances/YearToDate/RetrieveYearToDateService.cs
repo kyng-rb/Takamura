@@ -37,8 +37,7 @@ public sealed class RetrieveYearToDateService(TakamuraDbContext db, BudgetAccess
     public async Task<Result<YearToDateReport>> Handle(RetrieveYearToDateInput input, CancellationToken cancellationToken)
     {
         var through = Through(input, Calendar.ThisMonth(time));
-        return await access.Read(
-            input.BudgetId, [.. through.Errors.Select(e => e.Message)], async () => Result.Ok(await Read(input.BudgetId, through.ValueOrDefault, cancellationToken)), cancellationToken);
+        return await access.Read(input.BudgetId, through, m => Read(input.BudgetId, m, cancellationToken), cancellationToken);
     }
 
     private static Result<YearMonth> Through(RetrieveYearToDateInput input, YearMonth now)
