@@ -17,7 +17,7 @@ public sealed class TakamuraDbContextTests(SqlServerFixture sql)
 
         var id = await TestUsers.CreateAs(sql, author);
 
-        var user = await Read(id);
+        var user = await TestUsers.Read(sql, id);
         Assert.Equal(EntityStatus.Created, user.Status);
         Assert.Equal((author, author), (user.CreatedByUserId, user.LastUpdatedByUserId));
         Assert.Equal(DateTimeKind.Utc, user.CreatedAt.Kind);
@@ -31,7 +31,7 @@ public sealed class TakamuraDbContextTests(SqlServerFixture sql)
     {
         var id = await TestUsers.Create(sql);
 
-        var user = await Read(id);
+        var user = await TestUsers.Read(sql, id);
         Assert.Equal((null, null), (user.CreatedByUserId, user.LastUpdatedByUserId));
     }
 
@@ -40,7 +40,7 @@ public sealed class TakamuraDbContextTests(SqlServerFixture sql)
     {
         var id = await TestUsers.Create(sql);
         var editor = await TestUsers.Create(sql);
-        var original = await Read(id);
+        var original = await TestUsers.Read(sql, id);
 
         await using (var db = sql.CreateContext(TestUsers.SignedIn(editor)))
         {
@@ -49,7 +49,7 @@ public sealed class TakamuraDbContextTests(SqlServerFixture sql)
             await db.SaveChangesAsync();
         }
 
-        var changed = await Read(id);
+        var changed = await TestUsers.Read(sql, id);
         Assert.Equal(EntityStatus.Updated, changed.Status);
         Assert.Equal((null, editor), (changed.CreatedByUserId, changed.LastUpdatedByUserId));
         Assert.Equal(original.CreatedAt, changed.CreatedAt);
@@ -72,7 +72,7 @@ public sealed class TakamuraDbContextTests(SqlServerFixture sql)
     {
         var id = await TestUsers.Create(sql, displayName: "Compañía Educación ✓");
 
-        Assert.Equal("Compañía Educación ✓", (await Read(id)).DisplayName);
+        Assert.Equal("Compañía Educación ✓", (await TestUsers.Read(sql, id)).DisplayName);
     }
 
     [Fact]
@@ -84,11 +84,5 @@ public sealed class TakamuraDbContextTests(SqlServerFixture sql)
         db.Users.Add(User.Create(subject, TestUsers.NewEmail(), "Luis"));
 
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-    }
-
-    private async Task<User> Read(int id)
-    {
-        await using var db = sql.CreateContext(new CurrentUser());
-        return await db.Users.AsNoTracking().SingleAsync(u => u.Id == id);
     }
 }

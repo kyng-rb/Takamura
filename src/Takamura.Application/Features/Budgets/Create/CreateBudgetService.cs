@@ -17,33 +17,48 @@ public sealed class CreateBudgetService(TakamuraDbContext db, ICurrentUser curre
 
     public async Task<Result<CreateBudgetOutput>> Handle(CreateBudgetInput input, CancellationToken cancellationToken)
     {
-        var title = input.Title?.Trim() ?? string.Empty;
-        if (title.Length == 0)
+        var title = Title(input.Title);
+        if (title.IsFailed)
+        {
+            return title.ToResult();
+        }
+
+        if (await db.Budgets.AnyAsync(b => b.OwnerUserId == currentUser.Id && b.Title == title.Value, cancellationToken))
+        {
+            return Result.Fail(Duplicate);
+        }
+
+        var budget = Budget.Create(title.Value, currentUser.Id);
+        return await Save(budget, cancellationToken)
+            ? new CreateBudgetOutput(budget.Id, budget.Title, BudgetRole.Owner, budget.IsArchived, RowVersions.Format(budget.RowVersion))
+            : Result.Fail(Duplicate);
+    }
+
+    private static Result<string> Title(string? title)
+    {
+        var trimmed = title?.Trim() ?? string.Empty;
+        if (trimmed.Length == 0)
         {
             return Result.Fail("Title is required");
         }
 
-        if (title.Length > Budget.MaxTitleLength)
-        {
-            return Result.Fail($"Title must be at most {Budget.MaxTitleLength} characters");
-        }
+        return trimmed.Length > Budget.MaxTitleLength
+            ? Result.Fail($"Title must be at most {Budget.MaxTitleLength} characters")
+            : trimmed;
+    }
 
-        if (await db.Budgets.AnyAsync(b => b.OwnerUserId == currentUser.Id && b.Title == title, cancellationToken))
-        {
-            return Result.Fail(Duplicate);
-        }
-
-        var budget = Budget.Create(title, currentUser.Id);
+    // The unique index answers when another request created the same title between the check and the save.
+    private async Task<bool> Save(Budget budget, CancellationToken cancellationToken)
+    {
         db.Budgets.Add(budget);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            return true;
         }
         catch (DbUpdateException exception) when (exception.IsUniqueViolation())
         {
-            return Result.Fail(Duplicate);
+            return false;
         }
-
-        return new CreateBudgetOutput(budget.Id, budget.Title, BudgetRole.Owner, budget.IsArchived, RowVersions.Format(budget.RowVersion));
     }
 }

@@ -28,6 +28,12 @@ public static class TestUsers
         return user.Id;
     }
 
+    public static async Task<User> Read(SqlServerFixture sql, int userId)
+    {
+        await using var db = sql.CreateContext(new CurrentUser());
+        return await db.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
+    }
+
     public static CurrentUser SignedIn(int userId)
     {
         var currentUser = new CurrentUser();

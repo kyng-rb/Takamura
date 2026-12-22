@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Takamura.API.Common;
 using Takamura.Application.Features.Users.Authenticate;
 
@@ -12,14 +13,16 @@ public sealed class AuthenticateUserFilter(string subjectClaim) : IEndpointFilte
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var http = context.HttpContext;
-        var subject = http.User.FindFirst(subjectClaim)?.Value;
+        var subject = Claim(http.User, subjectClaim);
         if (string.IsNullOrWhiteSpace(subject))
         {
             return Results.Problem(statusCode: StatusCodes.Status401Unauthorized);
         }
 
-        var input = new AuthenticateUserInput(subject, http.User.FindFirst("email")?.Value, http.User.FindFirst("name")?.Value);
+        var input = new AuthenticateUserInput(subject, Claim(http.User, "email"), Claim(http.User, "name"));
         var result = await http.RequestServices.GetRequiredService<AuthenticateUserService>().Handle(input, http.RequestAborted);
         return result.IsSuccess ? await next(context) : result.ToHttp();
     }
+
+    private static string? Claim(ClaimsPrincipal user, string type) => user.FindFirst(type)?.Value;
 }

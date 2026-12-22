@@ -23,7 +23,8 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.UseAuthentication();
+
+// After the status code pages, so 401 and 403 come out as problem details (NFR-API-02). It authenticates the bearer token itself.
 app.UseAuthorization();
 
 if (!app.Environment.IsProduction())

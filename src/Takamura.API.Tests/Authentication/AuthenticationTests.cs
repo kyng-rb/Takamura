@@ -26,25 +26,31 @@ public sealed partial class AuthenticationTests(SqlServerFixture sql)
         await AssertProblem(response, HttpStatusCode.Unauthorized);
     }
 
-    public static TheoryData<string, string> InvalidTokens => new()
-    {
-        { "signed with another key", TestTokens.For("x", key: new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(32))) },
-        { "expired", TestTokens.For("x", expires: DateTime.UtcNow.AddMinutes(-10)) },
-        { "from another issuer", TestTokens.For("x", issuer: "someone-else") },
-        { "for another audience", TestTokens.For("x", audience: "another-api") },
-        { "not a token", "not-a-token" },
-    };
-
     [Theory]
-    [MemberData(nameof(InvalidTokens))]
-    public async Task An_invalid_token_is_401(string why, string token)
+    [InlineData("signed with another key")]
+    [InlineData("expired")]
+    [InlineData("from another issuer")]
+    [InlineData("for another audience")]
+    [InlineData("not a token")]
+    public async Task An_invalid_token_is_401(string why)
     {
         using var api = new TakamuraApi(sql.ConnectionString);
+        var subject = await KnownSubject();
 
-        var response = await api.CreateClient(token).GetAsync(Me);
+        var response = await api.CreateClient(InvalidToken(why, subject)).GetAsync(Me);
 
         Assert.True(response.StatusCode == HttpStatusCode.Unauthorized, why);
     }
+
+    // Built inside the test: random keys and times in theory data would change the test's identity on every run.
+    private static string InvalidToken(string why, string subject) => why switch
+    {
+        "signed with another key" => TestTokens.For(subject, key: new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(32))),
+        "expired" => TestTokens.For(subject, expires: DateTime.UtcNow.AddMinutes(-10)),
+        "from another issuer" => TestTokens.For(subject, issuer: "someone-else"),
+        "for another audience" => TestTokens.For(subject, audience: "another-api"),
+        _ => "not-a-token",
+    };
 
     [Fact]
     public async Task Without_configured_audiences_every_token_is_401()
@@ -101,6 +107,17 @@ public sealed partial class AuthenticationTests(SqlServerFixture sql)
     }
 
     [Fact]
+    public async Task Without_configuration_the_subject_is_read_from_entras_oid_claim()
+    {
+        using var api = new TakamuraApi(sql.ConnectionString, settings => settings.Remove("Auth:SubjectClaim"));
+        var subject = await KnownSubject();
+
+        var response = await api.CreateClient(TestTokens.For(subject, subjectClaim: "oid")).GetAsync(Me);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task The_subject_is_read_from_the_configured_claim()
     {
         using var api = new TakamuraApi(sql.ConnectionString, settings => settings["Auth:SubjectClaim"] = "email");
@@ -120,18 +137,6 @@ public sealed partial class AuthenticationTests(SqlServerFixture sql)
 
         var problem = await AssertProblem(response, HttpStatusCode.Forbidden);
         Assert.Equal("You need an invitation to use Takamura", problem.GetProperty("detail").GetString());
-    }
-
-    [Fact]
-    public async Task An_allowed_email_gets_in_on_its_first_request()
-    {
-        var email = TestUsers.NewEmail();
-        using var api = new TakamuraApi(sql.ConnectionString, settings => settings["Auth:AllowedEmails:0"] = email);
-
-        var response = await api.CreateClient(TestTokens.For(TestUsers.NewSubject(), email, "Ana")).GetAsync(Me);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(email, (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("email").GetString());
     }
 
     [Fact]

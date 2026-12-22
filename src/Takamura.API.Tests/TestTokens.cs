@@ -22,10 +22,11 @@ public static class TestTokens
         string issuer = Issuer,
         string audience = Audience,
         DateTime? expires = null,
-        SecurityKey? key = null)
+        SecurityKey? key = null,
+        string subjectClaim = "sub")
     {
         var claims = new Dictionary<string, object> { [scopeClaim] = scope };
-        Add(claims, "sub", subject);
+        Add(claims, subjectClaim, subject);
         Add(claims, "email", email);
         Add(claims, "name", name);
         var expiry = expires ?? DateTime.UtcNow.AddHours(1);

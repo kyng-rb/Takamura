@@ -34,12 +34,17 @@ public sealed class ApiDocumentationTests(SqlServerFixture sql)
         Assert.NotEmpty(operations);
         Assert.All(operations, operation =>
         {
-            Assert.True(operation.Value.TryGetProperty("summary", out _), $"{operation.Name} has no summary");
+            Assert.False(string.IsNullOrWhiteSpace(Text(operation.Value, "summary")), $"{operation.Name} has no summary");
             Assert.True(operation.Value.TryGetProperty("tags", out _), $"{operation.Name} has no tag");
-            Assert.True(operation.Value.TryGetProperty("operationId", out _), $"{operation.Name} has no name");
+            Assert.False(string.IsNullOrWhiteSpace(Text(operation.Value, "operationId")), $"{operation.Name} has no name");
             Assert.True(operation.Value.GetProperty("responses").TryGetProperty("401", out _), $"{operation.Name} doesn't declare 401");
         });
+        var names = operations.Select(operation => Text(operation.Value, "operationId")).ToList();
+        Assert.Equal(names.Count, names.Distinct(StringComparer.Ordinal).Count());
     }
+
+    private static string? Text(JsonElement operation, string property) =>
+        operation.TryGetProperty(property, out var value) ? value.GetString() : null;
 
     [Fact]
     public async Task The_scalar_reference_is_served()

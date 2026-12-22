@@ -31,7 +31,7 @@ public sealed class AuthenticateUserServiceTests(SqlServerFixture sql)
 
         await Authenticate(new(subject, newEmail, "Ana María"));
 
-        var user = await Read(id);
+        var user = await TestUsers.Read(sql, id);
         Assert.Equal((newEmail, "Ana"), (user.Email, user.DisplayName));
     }
 
@@ -44,7 +44,7 @@ public sealed class AuthenticateUserServiceTests(SqlServerFixture sql)
         var (result, _) = await Authenticate(new(subject, Email: "  ", Name: null));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(email, (await Read(id)).Email);
+        Assert.Equal(email, (await TestUsers.Read(sql, id)).Email);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class AuthenticateUserServiceTests(SqlServerFixture sql)
         var (result, signedIn) = await Authenticate(new(subject, $" {email.ToUpperInvariant()} ", "  Ana López  "), allowed: email);
 
         Assert.True(result.IsSuccess);
-        var user = await Read(Assert.NotNull(signedIn));
+        var user = await TestUsers.Read(sql, Assert.NotNull(signedIn));
         Assert.Equal((subject, email.ToUpperInvariant(), "Ana López"), (user.ExternalSubject, user.Email, user.DisplayName));
     }
 
@@ -66,7 +66,7 @@ public sealed class AuthenticateUserServiceTests(SqlServerFixture sql)
 
         var (_, signedIn) = await Authenticate(new(subject, "ana.lopez@example.com", Name: " "), allowed: "ana.lopez@example.com");
 
-        Assert.Equal("ana.lopez", (await Read(Assert.NotNull(signedIn))).DisplayName);
+        Assert.Equal("ana.lopez", (await TestUsers.Read(sql, Assert.NotNull(signedIn))).DisplayName);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class AuthenticateUserServiceTests(SqlServerFixture sql)
 
         var (_, signedIn) = await Authenticate(new(TestUsers.NewSubject(), email, new string('a', 101)), allowed: email);
 
-        Assert.Equal(new string('a', 100), (await Read(Assert.NotNull(signedIn))).DisplayName);
+        Assert.Equal(new string('a', 100), (await TestUsers.Read(sql, Assert.NotNull(signedIn))).DisplayName);
     }
 
     [Theory]
@@ -141,11 +141,5 @@ public sealed class AuthenticateUserServiceTests(SqlServerFixture sql)
 
         var result = await new AuthenticateUserService(db, currentUser, Options.Create(options)).Handle(input, CancellationToken.None);
         return (result, currentUser.SignedInId);
-    }
-
-    private async Task<User> Read(int id)
-    {
-        await using var db = sql.CreateContext(new CurrentUser());
-        return await db.Users.AsNoTracking().SingleAsync(u => u.Id == id);
     }
 }

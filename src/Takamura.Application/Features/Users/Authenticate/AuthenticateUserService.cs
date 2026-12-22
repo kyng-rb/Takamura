@@ -18,28 +18,44 @@ public sealed class AuthenticateUserService(TakamuraDbContext db, CurrentUser cu
     {
         var email = input.Email?.Trim() ?? string.Empty;
         var user = await FindBySubject(input.Subject, cancellationToken);
+        var signedIn = user is null
+            ? await SignUp(input, email, cancellationToken)
+            : await SignInKnown(user, email, cancellationToken);
 
-        if (user is null)
+        if (signedIn.IsSuccess)
         {
-            if (!IsAllowed(email))
-            {
-                return Result.Fail(new ForbiddenError("You need an invitation to use Takamura"));
-            }
-
-            user = await Create(input.Subject, email, DisplayName(input.Name, email), cancellationToken);
+            currentUser.SignIn(signedIn.Value);
         }
-        else if (user.Status == EntityStatus.Deleted)
+
+        return signedIn.ToResult();
+    }
+
+    // A1: invite-only. Accepting an invitation as a first sign-in comes with UC-004 (build order step 7).
+    private async Task<Result<int>> SignUp(AuthenticateUserInput input, string email, CancellationToken cancellationToken)
+    {
+        if (!IsAllowed(email))
+        {
+            return Result.Fail(new ForbiddenError("You need an invitation to use Takamura"));
+        }
+
+        return (await Create(input.Subject, email, DisplayName(input.Name, email), cancellationToken)).Id;
+    }
+
+    // Step 4: a new email in the token replaces the stored one; the display name is not touched.
+    private async Task<Result<int>> SignInKnown(User user, string email, CancellationToken cancellationToken)
+    {
+        if (user.Status == EntityStatus.Deleted)
         {
             return Result.Fail(new ForbiddenError("User is disabled"));
         }
-        else if (email.Length > 0 && email != user.Email)
+
+        if (email.Length > 0 && email != user.Email)
         {
             user.ChangeEmail(email);
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        currentUser.SignIn(user.Id);
-        return Result.Ok();
+        return user.Id;
     }
 
     // Deleted users are found too: they stay disabled instead of signing up again.
