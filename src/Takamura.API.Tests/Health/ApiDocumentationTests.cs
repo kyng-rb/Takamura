@@ -46,6 +46,18 @@ public sealed class ApiDocumentationTests(SqlServerFixture sql)
     private static string? Text(JsonElement operation, string property) =>
         operation.TryGetProperty(property, out var value) ? value.GetString() : null;
 
+    [Theory]
+    [InlineData("/openapi/v1.json")]
+    [InlineData("/scalar/v1")]
+    public async Task Outside_development_the_documentation_is_not_public(string path)
+    {
+        using var api = new TakamuraApi(sql.ConnectionString, environment: "Staging");
+
+        var response = await api.CreateClient().GetAsync(new Uri(path, UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     [Fact]
     public async Task The_scalar_reference_is_served()
     {

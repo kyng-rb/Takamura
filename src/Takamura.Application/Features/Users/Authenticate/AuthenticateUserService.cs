@@ -49,13 +49,26 @@ public sealed class AuthenticateUserService(TakamuraDbContext db, CurrentUser cu
             return Result.Fail(new ForbiddenError("User is disabled"));
         }
 
-        if (email.Length > 0 && email != user.Email)
+        if (email.Length is > 0 and <= User.MaxEmailLength && email != user.Email)
         {
-            user.ChangeEmail(email);
-            await db.SaveChangesAsync(cancellationToken);
+            await ChangeEmail(user, email, cancellationToken);
         }
 
         return user.Id;
+    }
+
+    // The same person's parallel requests all write the token's email; whichever saves first is as good as the rest.
+    private async Task ChangeEmail(User user, string email, CancellationToken cancellationToken)
+    {
+        user.ChangeEmail(email);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+        }
     }
 
     // Deleted users are found too: they stay disabled instead of signing up again.

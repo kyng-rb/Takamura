@@ -53,6 +53,17 @@ public sealed partial class AuthenticationTests(SqlServerFixture sql)
     };
 
     [Fact]
+    public async Task A_rejected_token_is_not_told_why()
+    {
+        using var api = new TakamuraApi(sql.ConnectionString);
+
+        var response = await api.CreateClient(TestTokens.For(await KnownSubject(), expires: DateTime.UtcNow.AddMinutes(-10))).GetAsync(Me);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
+    }
+
+    [Fact]
     public async Task Without_configured_audiences_every_token_is_401()
     {
         using var api = new TakamuraApi(sql.ConnectionString, settings => settings.Remove(TakamuraApi.Bearer + "ValidAudiences:0"));

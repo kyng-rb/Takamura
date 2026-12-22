@@ -20,6 +20,7 @@ public static class AuthenticationSetup
         services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
         {
             options.MapInboundClaims = false;
+            options.IncludeErrorDetails = false; // A rejected caller isn't told why (expired, wrong key...).
             options.TokenValidationParameters.ValidateIssuer = true;
             options.TokenValidationParameters.ValidateAudience = true;
         });

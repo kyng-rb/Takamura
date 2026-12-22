@@ -11,7 +11,10 @@ namespace Takamura.API.Tests;
 /// The real API in memory, pointed at the given connection string, trusting <see cref="TestTokens"/>.
 /// Settings are the ones an Entra deployment has (issuer, audience, subject claim); <paramref name="change"/> alters them.
 /// </summary>
-public sealed class TakamuraApi(string? connectionString, Action<IDictionary<string, string?>>? change = null)
+public sealed class TakamuraApi(
+    string? connectionString,
+    Action<IDictionary<string, string?>>? change = null,
+    string environment = "Testing")
     : WebApplicationFactory<Program>
 {
     public const string Bearer = "Authentication:Schemes:Bearer:";
@@ -34,7 +37,7 @@ public sealed class TakamuraApi(string? connectionString, Action<IDictionary<str
         };
         change?.Invoke(settings);
 
-        builder.UseEnvironment("Testing");
+        builder.UseEnvironment(environment);
         foreach (var (key, value) in settings)
         {
             builder.UseSetting(key, value);

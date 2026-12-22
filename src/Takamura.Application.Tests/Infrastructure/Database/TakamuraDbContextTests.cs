@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
+using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Users;
+using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Tests.Infrastructure.Database;
 
@@ -65,6 +67,20 @@ public sealed class TakamuraDbContextTests(SqlServerFixture sql)
 
         await using var db = sql.CreateContext(new CurrentUser());
         Assert.False(await db.Users.AnyAsync(u => u.Id == id));
+    }
+
+    [Fact]
+    public void Budget_and_every_entity_of_a_budget_show_only_the_callers_budgets()
+    {
+        using var db = sql.CreateContext(new CurrentUser());
+
+        // BudgetMember is the membership itself: it is read through its filtered Budget, never on its own (NFR-SEC-03).
+        var scoped = db.Model.GetEntityTypes()
+            .Where(t => t.ClrType == typeof(Budget) || (t.FindProperty("BudgetId") is not null && t.ClrType != typeof(BudgetMember)))
+            .ToList();
+
+        Assert.Contains(scoped, t => t.ClrType == typeof(Budget));
+        Assert.All(scoped, t => Assert.Contains(t.GetDeclaredQueryFilters(), f => f.Key == TakamuraDbContext.MembershipFilter));
     }
 
     [Fact]

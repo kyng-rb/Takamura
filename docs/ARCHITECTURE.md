@@ -119,7 +119,7 @@ api.MapBudgets();
 
 There are two calls per feature because ASP.NET Core registers services before the app is built and maps routes after. There is no discovery by reflection.
 
-Every feature maps under the `api` group (`Map<Feature>(this IEndpointRouteBuilder api)`). The group needs a valid bearer token with the scope `access_as_user` (NFR-SEC-01; the same policy is the fallback for anything outside it) and runs `AuthenticateUserFilter`, which signs the caller in (UC-001) before any endpoint runs. Services read the caller through `ICurrentUser`. Only `health`, and the OpenAPI document and Scalar outside Production, allow anonymous callers.
+Every feature maps under the `api` group (`Map<Feature>(this IEndpointRouteBuilder api)`). The group needs a valid bearer token with the scope `access_as_user` (NFR-SEC-01; the same policy is the fallback for anything outside it) and runs `AuthenticateUserFilter`, which signs the caller in (UC-001) before any endpoint runs. Services read the caller through `ICurrentUser`. Only `health`, and the OpenAPI document and Scalar in Development and Testing, allow anonymous callers. A rejected token gets 401 without saying why.
 
 ## Database
 
@@ -127,7 +127,7 @@ Every feature maps under the `api` group (`Map<Feature>(this IEndpointRouteBuild
 - One `DbContext` in `Infrastructure/Database`. It applies every `IEntityTypeConfiguration` in the assembly, so a feature's configuration lives next to its entity.
 - Entities inherit `EntityBase` from `Common` and are created through static factories. The `DbContext` fills `EntityBase` on save (status, timestamps, author from `CurrentUser`); nothing else writes it.
 - Conventions are set once in the `DbContext`: money as `decimal` (NFR-DATA-01), user text as `nvarchar(100)` (NFR-DATA-06), enums as `varchar(20)` strings, `DateTime` as UTC `datetime2` (NFR-DATA-09), `RowVersion` as `rowversion`.
-- Two named query filters live in the `DbContext` (NFR-SEC-03): `SoftDelete` on every entity, and `Membership` on every budget-owned entity, which shows only rows of budgets the caller is a member of (C1). Unique indexes ignore deleted rows with `TakamuraDbContext.NotDeletedSql`. Ignoring a filter is the exception: authentication ignores `SoftDelete` to find disabled users.
+- Two named query filters live in the `DbContext` (NFR-SEC-03): `SoftDelete` on every entity, and `Membership` on every budget-owned entity, which shows only rows of budgets the caller is a member of (C1). Unique indexes ignore deleted rows with `TakamuraDbContext.NotDeletedSql`. Ignoring a filter is the exception: authentication ignores `SoftDelete` to find disabled users. `BudgetMember` is the membership itself and has no `Membership` filter: read it only through its budget (`budget.Members`), never from `db.BudgetMembers` on its own. A test checks that `Budget` and every entity with a `BudgetId` declare the filter.
 - Migrations are generated with `dotnet ef`, never edited by hand. Their folder's `.editorconfig` marks them as generated code, so analyzers skip them.
 
 ## Tests

@@ -24,10 +24,12 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-// After the status code pages, so 401 and 403 come out as problem details (NFR-API-02). It authenticates the bearer token itself.
+// Explicit, after the status code pages, so 401 and 403 come out as problem details (NFR-API-02).
+app.UseAuthentication();
 app.UseAuthorization();
 
-if (!app.Environment.IsProduction())
+// The API's shape is public only where nobody else can reach it: on a developer's machine and in the tests.
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
     app.MapOpenApi().AllowAnonymous();
     app.MapScalarApiReference().AllowAnonymous();

@@ -48,6 +48,32 @@ public sealed class AuthenticateUserServiceTests(SqlServerFixture sql)
     }
 
     [Fact]
+    public async Task An_email_too_long_to_store_is_ignored_instead_of_failing()
+    {
+        var (subject, email) = (TestUsers.NewSubject(), TestUsers.NewEmail());
+        var id = await SignUp(subject, email, "Ana");
+
+        var (result, signedIn) = await Authenticate(new(subject, new string('a', 250) + "@x.com", "Ana"));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(id, signedIn);
+        Assert.Equal(email, (await TestUsers.Read(sql, id)).Email);
+    }
+
+    [Fact]
+    public async Task Simultaneous_requests_with_a_new_email_all_succeed()
+    {
+        var subject = TestUsers.NewSubject();
+        var id = await SignUp(subject, TestUsers.NewEmail(), "Ana");
+        var newEmail = TestUsers.NewEmail();
+
+        var attempts = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Authenticate(new(subject, newEmail, "Ana"))));
+
+        Assert.All(attempts, attempt => Assert.Equal((true, id), (attempt.Result.IsSuccess, attempt.SignedIn)));
+        Assert.Equal(newEmail, (await TestUsers.Read(sql, id)).Email);
+    }
+
+    [Fact]
     public async Task An_unknown_subject_whose_email_is_allowed_becomes_a_new_user()
     {
         var (subject, email) = (TestUsers.NewSubject(), TestUsers.NewEmail());
