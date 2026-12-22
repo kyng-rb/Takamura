@@ -8,11 +8,6 @@ namespace Takamura.Application.Features.Categories.RetrieveTree;
 
 public sealed record RetrieveCategoryTreeInput(int BudgetId, bool IncludeArchived, string? Type);
 
-public sealed record SubCategoryNode(int Id, string Description, SubCategoryType Type, int SortOrder, bool Archived, string RowVersion);
-
-/// <summary>A category counts as archived when all its subcategories are (UC-009).</summary>
-public sealed record CategoryNode(int Id, string Description, int SortOrder, bool Archived, string RowVersion, IReadOnlyList<SubCategoryNode> SubCategories);
-
 /// <summary>UC-010: the budget's tree, for any member.</summary>
 public sealed class RetrieveCategoryTreeService(TakamuraDbContext db, BudgetAccess access)
 {

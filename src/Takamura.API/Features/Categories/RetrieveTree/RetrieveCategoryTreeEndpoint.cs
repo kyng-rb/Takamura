@@ -1,4 +1,5 @@
 using Takamura.API.Common;
+using Takamura.Application.Features.Categories;
 using Takamura.Application.Features.Categories.RetrieveTree;
 
 namespace Takamura.API.Features.Categories.RetrieveTree;

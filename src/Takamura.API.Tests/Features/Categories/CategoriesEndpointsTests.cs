@@ -89,6 +89,28 @@ public sealed class CategoriesEndpointsTests(SqlServerFixture sql) : IDisposable
         await ProblemAssert.Is(invalid, HttpStatusCode.BadRequest, "Type must be one of: Regular, Saving, SinkingFund");
     }
 
+    [Fact]
+    public async Task Changing_and_deleting_go_by_id_with_the_version_read()
+    {
+        var (me, budget) = await OwnBudget();
+        var (category, subs) = await TestCategories.Create(sql, me, budget, "Casa", 1, ("Luz", SubCategoryType.Regular), ("Agua", SubCategoryType.Regular));
+        var client = await _api.CreateClient(sql, me);
+        var categoryUri = new Uri($"/api/categories/{category}", UriKind.Relative);
+        var luzUri = new Uri($"/api/subcategories/{subs[0]}", UriKind.Relative);
+
+        var renamed = await client.Send(HttpMethod.Patch, categoryUri, $"\"{await TestMoney.Version<Category>(sql, category)}\"", new { description = "Hogar" });
+        var classified = await client.Send(HttpMethod.Patch, luzUri, $"\"{await TestMoney.Version<SubCategory>(sql, subs[0])}\"", new { type = "Saving", sortOrder = 2 });
+        var missing = await client.Send(HttpMethod.Delete, new Uri($"/api/subcategories/{subs[1]}", UriKind.Relative), "\"1\"");
+        var deleted = await client.Send(HttpMethod.Delete, luzUri, classified.Headers.ETag!.Tag);
+        var gone = await client.Send(HttpMethod.Delete, categoryUri, renamed.Headers.ETag!.Tag);
+
+        Assert.Equal("Hogar", (await renamed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("description").GetString());
+        var luz = await classified.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(("Saving", 2), (luz.GetProperty("type").GetString(), luz.GetProperty("sortOrder").GetInt32()));
+        await ProblemAssert.Is(missing, HttpStatusCode.PreconditionFailed, "SubCategory was changed by someone else");
+        Assert.Equal((HttpStatusCode.NoContent, HttpStatusCode.NoContent), (deleted.StatusCode, gone.StatusCode));
+    }
+
     public void Dispose() => _api.Dispose();
 
     private static Uri Categories(int budget) => new($"/api/budgets/{budget}/categories", UriKind.Relative);

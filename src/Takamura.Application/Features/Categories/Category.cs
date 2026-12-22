@@ -4,7 +4,7 @@ using Takamura.Application.Features.Budgets;
 namespace Takamura.Application.Features.Categories;
 
 /// <summary>Groups subcategories in one budget's tree (DEC-004). It has no type and no archived state of its own (UC-009).</summary>
-public sealed class Category : EntityBase
+public sealed class Category : EntityBase, IBudgetRow
 {
     private Category(int budgetId, string description, int sortOrder)
     {
@@ -22,6 +22,11 @@ public sealed class Category : EntityBase
     public int SortOrder { get; private set; }
 
     public ICollection<SubCategory> SubCategories { get; private set; } = [];
+
+    public void Rename(string description) => Description = description;
+
+    /// <summary>Its position among its siblings; <see cref="SortOrders"/> keeps them 1, 2, 3… (UC-011 A6).</summary>
+    public void Order(int sortOrder) => SortOrder = sortOrder;
 
     /// <summary>A category and its subcategories, ordered as given, saved together (C9).</summary>
     public static Category Create(int budgetId, string description, int sortOrder, IEnumerable<(string Description, SubCategoryType Type)> subCategories) =>
@@ -67,4 +72,19 @@ public sealed class SubCategory : EntityBase
 
     public static SubCategory Create(int categoryId, string description, SubCategoryType type, int sortOrder) =>
         new(description, type, sortOrder) { CategoryId = categoryId };
+
+    public void Rename(string description) => Description = description;
+
+    public void Order(int sortOrder) => SortOrder = sortOrder;
+
+    /// <summary>UC-012: a label that changes no amount, so it can change at any time, also with closed months.</summary>
+    public void Classify(SubCategoryType type) => Type = type;
+
+    /// <summary>UC-011 A5: its history moves with it; the type stays (DEC-018).</summary>
+    public void MoveTo(int categoryId) => CategoryId = categoryId;
+
+    /// <summary>C12: no new rows land in it. The caller checks UC-011 A1 first.</summary>
+    public void Archive() => IsArchived = true;
+
+    public void Unarchive() => IsArchived = false;
 }

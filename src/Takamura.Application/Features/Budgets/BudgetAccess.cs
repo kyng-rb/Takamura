@@ -60,10 +60,14 @@ public sealed class BudgetAccess(TakamuraDbContext db, ICurrentUser currentUser)
     /// A row addressed by its own id (C1): 404 with <paramref name="missing"/> when the caller can't see it,
     /// then <see cref="CanWrite"/> on its budget. Answers the budget, for the write that follows.
     /// </summary>
-    public async Task<Result<int>> CanWriteRow<T>(int id, string missing, CancellationToken cancellationToken)
-        where T : class, IBudgetRow
+    public Task<Result<int>> CanWriteRow<T>(int id, string missing, CancellationToken cancellationToken)
+        where T : class, IBudgetRow =>
+        CanWriteRow(db.Set<T>().Where(r => r.Id == id).Select(r => (int?)r.BudgetId), missing, cancellationToken);
+
+    /// <summary>The same for a row that reaches its budget through another row: <paramref name="budgetOfRow"/> answers its budget, or nothing.</summary>
+    public async Task<Result<int>> CanWriteRow(IQueryable<int?> budgetOfRow, string missing, CancellationToken cancellationToken)
     {
-        var budgetId = await db.Set<T>().Where(r => r.Id == id).Select(r => (int?)r.BudgetId).SingleOrDefaultAsync(cancellationToken);
+        var budgetId = await budgetOfRow.SingleOrDefaultAsync(cancellationToken);
         if (budgetId is null)
         {
             return Result.Fail(new NotFoundError(missing));
@@ -77,10 +81,16 @@ public sealed class BudgetAccess(TakamuraDbContext db, ICurrentUser currentUser)
     /// The one way to change or delete a row addressed by its id: <see cref="CanWriteRow{T}"/>, then, as the budget's only writer,
     /// the row's version (C10) and <paramref name="change"/>. Saves only when every check passed.
     /// </summary>
-    public async Task<Result<T>> WriteRow<T>(int id, RowMessages messages, string? ifMatch, Func<T, Task<Result>> change, CancellationToken cancellationToken)
-        where T : EntityBase, IBudgetRow
+    public Task<Result<T>> WriteRow<T>(int id, RowMessages messages, string? ifMatch, Func<T, Task<Result>> change, CancellationToken cancellationToken)
+        where T : EntityBase, IBudgetRow =>
+        WriteRow(id, db.Set<T>().Where(r => r.Id == id).Select(r => (int?)r.BudgetId), messages, ifMatch, change, cancellationToken);
+
+    /// <summary>The same for a row that reaches its budget through another row (a subcategory through its category).</summary>
+    public async Task<Result<T>> WriteRow<T>(
+        int id, IQueryable<int?> budgetOfRow, RowMessages messages, string? ifMatch, Func<T, Task<Result>> change, CancellationToken cancellationToken)
+        where T : EntityBase
     {
-        var budgetId = await CanWriteRow<T>(id, messages.Missing, cancellationToken);
+        var budgetId = await CanWriteRow(budgetOfRow, messages.Missing, cancellationToken);
         if (budgetId.IsFailed)
         {
             return budgetId.ToResult();
