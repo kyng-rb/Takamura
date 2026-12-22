@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
+using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Users;
 
 namespace Takamura.Application.Infrastructure.Database;
@@ -14,7 +15,19 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
     /// <summary>Hides deleted rows from every read (C6, NFR-DATA-07).</summary>
     public const string SoftDeleteFilter = "SoftDelete";
 
+    /// <summary>The same rule in SQL, for unique indexes that ignore deleted rows (NFR-DATA-07).</summary>
+    public const string NotDeletedSql = $"[{nameof(EntityBase.Status)}] <> '{nameof(EntityStatus.Deleted)}'";
+
+    /// <summary>A caller sees only the budgets they are a member of (C1, NFR-SEC-03). Nobody signed in sees none.</summary>
+    public const string MembershipFilter = "Membership";
+
     public DbSet<User> Users => Set<User>();
+
+    public DbSet<Budget> Budgets => Set<Budget>();
+
+    public DbSet<BudgetMember> BudgetMembers => Set<BudgetMember>();
+
+    private int? CurrentUserId => currentUser.SignedInId;
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -33,6 +46,8 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
             entity.Property(nameof(EntityBase.RowVersion)).IsRowVersion();
             entity.HasQueryFilter(SoftDeleteFilter, NotDeleted(type));
         }
+
+        modelBuilder.Entity<Budget>().HasQueryFilter(MembershipFilter, b => b.Members.Any(m => m.UserId == CurrentUserId));
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)

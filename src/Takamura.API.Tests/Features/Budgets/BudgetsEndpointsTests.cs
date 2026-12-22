@@ -1,0 +1,94 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Takamura.Application.Tests;
+
+namespace Takamura.API.Tests.Features.Budgets;
+
+// UC-013 and UC-014 over HTTP: status codes, Location, ETag and problem details (NFR-API-02, NFR-API-03, C10).
+[Collection(SqlServerTests.Name)]
+public sealed class BudgetsEndpointsTests(SqlServerFixture sql) : IDisposable
+{
+    private static readonly Uri Budgets = new("/api/budgets", UriKind.Relative);
+    private readonly TakamuraApi _api = new(sql.ConnectionString);
+
+    [Fact]
+    public async Task Creating_a_budget_is_201_with_its_location_and_etag()
+    {
+        var client = await SignedIn();
+
+        var response = await client.PostAsJsonAsync(Budgets, new { title = "Casa 2027" });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var budget = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var id = budget.GetProperty("id").GetInt32();
+        Assert.Equal($"/api/budgets/{id}", response.Headers.Location?.OriginalString);
+        Assert.Equal($"\"{budget.GetProperty("rowVersion").GetString()}\"", response.Headers.ETag?.Tag);
+        Assert.Equal(("Casa 2027", "Owner", false), (budget.GetProperty("title").GetString(), budget.GetProperty("role").GetString(), budget.GetProperty("archived").GetBoolean()));
+    }
+
+    [Fact]
+    public async Task An_invalid_budget_is_400_problem_details()
+    {
+        var client = await SignedIn();
+
+        var response = await client.PostAsJsonAsync(Budgets, new { title = " " });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("Title is required", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public async Task The_created_budget_is_listed_and_read_back_with_its_etag()
+    {
+        var client = await SignedIn();
+        var created = await (await client.PostAsJsonAsync(Budgets, new { title = "Casa" })).Content.ReadFromJsonAsync<JsonElement>();
+        var id = created.GetProperty("id").GetInt32();
+
+        var list = await client.GetFromJsonAsync<JsonElement>(Budgets);
+        var read = await client.GetAsync(new Uri($"/api/budgets/{id}", UriKind.Relative));
+
+        var listed = Assert.Single(list.EnumerateArray());
+        Assert.Equal((id, "Ana"), (listed.GetProperty("id").GetInt32(), listed.GetProperty("ownerDisplayName").GetString()));
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        Assert.Equal(created.GetProperty("rowVersion").GetString(), (await read.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("rowVersion").GetString());
+        Assert.Equal(created.GetProperty("rowVersion").GetString(), read.Headers.ETag?.Tag.Trim('"'));
+    }
+
+    [Fact]
+    public async Task Archived_budgets_are_listed_only_when_asked_for()
+    {
+        var me = await TestUsers.Create(sql);
+        var archived = await TestBudgets.Create(sql, me, "2027");
+        await TestBudgets.Archive(sql, archived);
+        var client = await SignedIn(me);
+
+        var hidden = await client.GetFromJsonAsync<JsonElement>(Budgets);
+        var shown = await client.GetFromJsonAsync<JsonElement>(new Uri("/api/budgets?includeArchived=true", UriKind.Relative));
+
+        Assert.Empty(hidden.EnumerateArray());
+        Assert.Equal(archived, Assert.Single(shown.EnumerateArray()).GetProperty("id").GetInt32());
+    }
+
+    [Fact]
+    public async Task Someone_elses_budget_is_404()
+    {
+        var budget = await TestBudgets.Create(sql, await TestUsers.Create(sql), "Ajeno");
+        var client = await SignedIn();
+
+        var response = await client.GetAsync(new Uri($"/api/budgets/{budget}", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("Budget does not exist", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString());
+    }
+
+    public void Dispose() => _api.Dispose();
+
+    private async Task<HttpClient> SignedIn(int? userId = null)
+    {
+        var id = userId ?? await TestUsers.Create(sql, displayName: "Ana");
+        await using var db = sql.CreateContext(new());
+        var subject = db.Users.Where(u => u.Id == id).Select(u => u.ExternalSubject).Single();
+        return _api.CreateClient(TestTokens.For(subject));
+    }
+}

@@ -28,9 +28,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- One SQL Server fixture and one way to arrange users for both test projects: written once, compiled into each. -->
-    <Compile Include="..\Takamura.Application.Tests\SqlServerFixture.cs" Link="SqlServerFixture.cs" />
-    <Compile Include="..\Takamura.Application.Tests\TestUsers.cs" Link="TestUsers.cs" />
+    <!-- One SQL Server fixture and one way to arrange data (TestUsers, TestBudgets...) for both test projects: written once, compiled into each. -->
+    <Compile Include="..\Takamura.Application.Tests\SqlServerFixture.cs;..\Takamura.Application.Tests\Test*.cs" LinkBase="Shared" />
   </ItemGroup>
 
 </Project>

@@ -1,7 +1,10 @@
+using System.Text.Json.Serialization;
 using Scalar.AspNetCore;
 using Takamura.API.Common;
+using Takamura.API.Features.Budgets;
 using Takamura.API.Features.Users;
 using Takamura.API.Features.Users.Authenticate;
+using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Users;
 using Takamura.Application.Infrastructure;
 
@@ -10,9 +13,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services
     .AddInfrastructure(builder.Configuration)
     .AddUsers()
+    .AddBudgets()
     .AddTakamuraAuthentication()
     .AddProblemDetails()
-    .AddOpenApi();
+    .AddOpenApi()
+    .ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 var app = builder.Build();
 
@@ -37,5 +42,6 @@ var api = app.MapGroup("api")
     .ProducesProblem(StatusCodes.Status403Forbidden);
 
 api.MapUsers();
+api.MapBudgets();
 
 app.Run();

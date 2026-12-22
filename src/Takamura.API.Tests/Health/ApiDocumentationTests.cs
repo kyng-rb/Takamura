@@ -4,7 +4,7 @@ using Takamura.Application.Tests;
 
 namespace Takamura.API.Tests.Health;
 
-// NFR-API-04: the OpenAPI document and the Scalar reference are served.
+// NFR-API-04: the OpenAPI document and the Scalar reference are served, and every operation is documented.
 [Collection(SqlServerTests.Name)]
 public sealed class ApiDocumentationTests(SqlServerFixture sql)
 {
@@ -18,6 +18,27 @@ public sealed class ApiDocumentationTests(SqlServerFixture sql)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.StartsWith("3.", document.RootElement.GetProperty("openapi").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Every_operation_has_a_summary_a_tag_and_an_id()
+    {
+        using var api = new TakamuraApi(sql.ConnectionString);
+        using var document = JsonDocument.Parse(await api.CreateClient().GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative)));
+
+        var operations = document.RootElement.GetProperty("paths").EnumerateObject()
+            .SelectMany(path => path.Value.EnumerateObject().Select(operation => (Name: $"{operation.Name} {path.Name}", operation.Value)))
+            .Where(operation => operation.Name.Contains("/api/", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.NotEmpty(operations);
+        Assert.All(operations, operation =>
+        {
+            Assert.True(operation.Value.TryGetProperty("summary", out _), $"{operation.Name} has no summary");
+            Assert.True(operation.Value.TryGetProperty("tags", out _), $"{operation.Name} has no tag");
+            Assert.True(operation.Value.TryGetProperty("operationId", out _), $"{operation.Name} has no name");
+            Assert.True(operation.Value.GetProperty("responses").TryGetProperty("401", out _), $"{operation.Name} doesn't declare 401");
+        });
     }
 
     [Fact]
