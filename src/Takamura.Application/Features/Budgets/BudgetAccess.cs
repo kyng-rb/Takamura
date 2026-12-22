@@ -15,6 +15,18 @@ public sealed class BudgetAccess(TakamuraDbContext db, ICurrentUser currentUser)
     public async Task<Result> CanRead(int budgetId, CancellationToken cancellationToken) =>
         (await Find(budgetId, cancellationToken)).ToResult();
 
+    /// <summary>A filtered read: every input error first (C8), then membership (C1), then <paramref name="read"/>.</summary>
+    public async Task<Result<T>> Read<T>(int budgetId, IReadOnlyCollection<string> inputErrors, Func<Task<Result<T>>> read, CancellationToken cancellationToken)
+    {
+        if (inputErrors.Count > 0)
+        {
+            return Result.Fail(inputErrors);
+        }
+
+        var allowed = await CanRead(budgetId, cancellationToken);
+        return allowed.IsFailed ? allowed : await read();
+    }
+
     /// <summary>Money rows and categories: Owner and Editor, in a budget that isn't archived.</summary>
     public async Task<Result> CanWrite(int budgetId, CancellationToken cancellationToken)
     {

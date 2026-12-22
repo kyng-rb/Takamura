@@ -48,14 +48,13 @@ public sealed class ListBillsService(TakamuraDbContext db, BudgetAccess access)
         var errors = Filters.DateRange(input.From, input.To)
             .Concat(TooLong(input.Merchant, "Merchant")).Concat(TooLong(input.Search, "Search"))
             .Concat(currency.Errors.Select(e => e.Message)).Concat(Filters.Page(input.Page, input.PageSize)).ToList();
-        if (errors.Count > 0)
-        {
-            return Result.Fail(errors);
-        }
+        return await access.Read(input.BudgetId, errors, () => KnownThenRead(input, currency.ValueOrDefault, cancellationToken), cancellationToken);
+    }
 
-        var allowed = await access.CanRead(input.BudgetId, cancellationToken);
-        var known = allowed.IsFailed ? allowed : await Known(input, cancellationToken);
-        return known.IsFailed ? known : await Read(input, currency.Value, cancellationToken);
+    private async Task<Result<BillList>> KnownThenRead(ListBillsInput input, Currency? currency, CancellationToken cancellationToken)
+    {
+        var known = await Known(input, cancellationToken);
+        return known.IsFailed ? known : await Read(input, currency, cancellationToken);
     }
 
     private static IEnumerable<string> TooLong(string? filter, string field)
@@ -69,20 +68,17 @@ public sealed class ListBillsService(TakamuraDbContext db, BudgetAccess access)
     // Filters that name rows must name rows of this budget.
     private async Task<Result> Known(ListBillsInput input, CancellationToken cancellationToken)
     {
+        var budgetId = input.BudgetId;
+        var checks = new (int? Id, Func<int, Task<bool>> Exists, string Missing)[]
+        {
+            (input.CreatedBy, id => db.BudgetMembers.AnyAsync(m => m.BudgetId == budgetId && m.UserId == id, cancellationToken), "Member does not exist"),
+            (input.CategoryId, id => db.Categories.AnyAsync(c => c.Id == id && c.BudgetId == budgetId, cancellationToken), "Category does not exist"),
+            (input.SubCategoryId, id => db.SubCategories.AnyAsync(s => s.Id == id && s.Category.BudgetId == budgetId, cancellationToken), "SubCategory does not exist"),
+        };
         var errors = new List<string>();
-        if (input.CreatedBy is { } member && !await db.BudgetMembers.AnyAsync(m => m.BudgetId == input.BudgetId && m.UserId == member, cancellationToken))
+        foreach (var (id, exists, missing) in checks.Where(c => c.Id is not null))
         {
-            errors.Add("Member does not exist");
-        }
-
-        if (input.CategoryId is { } category && !await db.Categories.AnyAsync(c => c.Id == category && c.BudgetId == input.BudgetId, cancellationToken))
-        {
-            errors.Add("Category does not exist");
-        }
-
-        if (input.SubCategoryId is { } subCategory && !await db.SubCategories.AnyAsync(s => s.Id == subCategory && s.Category.BudgetId == input.BudgetId, cancellationToken))
-        {
-            errors.Add("SubCategory does not exist");
+            errors.AddRange(await exists(id!.Value) ? [] : [missing]);
         }
 
         return errors.Count > 0 ? Result.Fail(errors) : Result.Ok();
@@ -90,17 +86,18 @@ public sealed class ListBillsService(TakamuraDbContext db, BudgetAccess access)
 
     private IQueryable<Bill> Matching(ListBillsInput input, Currency? currency)
     {
-        var bills = db.Bills.AsNoTracking().Where(b => b.BudgetId == input.BudgetId);
-        bills = input.From is { } from ? bills.Where(b => b.Date >= from) : bills;
-        bills = input.To is { } to ? bills.Where(b => b.Date <= to) : bills;
-        bills = currency is { } original ? bills.Where(b => b.Currency == original) : bills;
-        bills = input.CreatedBy is { } member ? bills.Where(b => b.CreatedByUserId == member) : bills;
-        bills = input.Merchant?.Trim() is { Length: > 0 } merchant ? bills.Where(b => b.Merchant.Contains(merchant)) : bills;
-        bills = input.Search?.Trim() is { Length: > 0 } search
-            ? bills.Where(b => b.Merchant.Contains(search) || b.Description.Contains(search) || b.Lines.Any(l => l.Description != null && l.Description.Contains(search)))
-            : bills;
-        bills = input.CategoryId is { } category ? bills.Where(b => b.Lines.Any(l => l.SubCategory.CategoryId == category)) : bills;
-        return input.SubCategoryId is { } subCategory ? bills.Where(b => b.Lines.Any(l => l.SubCategoryId == subCategory)) : bills;
+        var merchant = input.Merchant?.Trim() ?? string.Empty;
+        var search = input.Search?.Trim() ?? string.Empty;
+        return db.Bills.AsNoTracking()
+            .Where(b => b.BudgetId == input.BudgetId)
+            .WhereIf(input.From is not null, b => b.Date >= input.From)
+            .WhereIf(input.To is not null, b => b.Date <= input.To)
+            .WhereIf(currency is not null, b => b.Currency == currency)
+            .WhereIf(input.CreatedBy is not null, b => b.CreatedByUserId == input.CreatedBy)
+            .WhereIf(merchant.Length > 0, b => b.Merchant.Contains(merchant))
+            .WhereIf(search.Length > 0, b => b.Merchant.Contains(search) || b.Description.Contains(search) || b.Lines.Any(l => l.Description != null && l.Description.Contains(search)))
+            .WhereIf(input.CategoryId is not null, b => b.Lines.Any(l => l.SubCategory.CategoryId == input.CategoryId))
+            .WhereIf(input.SubCategoryId is not null, b => b.Lines.Any(l => l.SubCategoryId == input.SubCategoryId));
     }
 
     private async Task<BillList> Read(ListBillsInput input, Currency? currency, CancellationToken cancellationToken)

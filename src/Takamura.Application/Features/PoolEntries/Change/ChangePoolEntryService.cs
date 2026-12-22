@@ -19,7 +19,7 @@ public sealed class ChangePoolEntryService(BudgetAccess access, BalanceCalculato
 
     private async Task<Result> Change(PoolEntry entry, ChangePoolEntryInput input, CancellationToken cancellationToken)
     {
-        var fields = PoolEntryFields.Validate(input.Date ?? entry.Date, input.Description ?? entry.Description, input.Amount ?? entry.Amount, Calendar.Today(time));
+        var fields = Merged(entry, input);
         if (fields.IsFailed)
         {
             return fields.ToResult();
@@ -35,4 +35,8 @@ public sealed class ChangePoolEntryService(BudgetAccess access, BalanceCalculato
 
         return pool;
     }
+
+    // A field left out keeps its value; the result is checked as when recorded (UC-018).
+    private Result<(DateOnly Date, string Description, decimal Amount)> Merged(PoolEntry entry, ChangePoolEntryInput input) =>
+        PoolEntryFields.Validate(input.Date ?? entry.Date, input.Description ?? entry.Description, input.Amount ?? entry.Amount, Calendar.Today(time));
 }

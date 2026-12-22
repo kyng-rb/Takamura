@@ -79,8 +79,7 @@ public sealed class CreateCategoryServiceTests(SqlServerFixture sql)
     public async Task A_viewer_cannot_create_categories()
     {
         var (_, budget) = await OwnBudget();
-        var viewer = await TestUsers.Create(sql);
-        await TestBudgets.AddMember(sql, budget, viewer, BudgetRole.Viewer);
+        var viewer = await TestBudgets.Member(sql, budget, BudgetRole.Viewer);
 
         var result = await Create(viewer, budget, "Casa", ("Luz", null));
 

@@ -19,7 +19,7 @@ public static class Calendar
             return Result.Fail("Date is required");
         }
 
-        if (value.Year is < YearMonth.FirstYear or > YearMonth.LastYear)
+        if (!YearMonth.IsYear(value.Year))
         {
             return Result.Fail($"Date must be between {YearMonth.FirstYear} and {YearMonth.LastYear}");
         }

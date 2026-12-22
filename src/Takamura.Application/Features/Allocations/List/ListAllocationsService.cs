@@ -46,17 +46,8 @@ public sealed class ListAllocationsService(TakamuraDbContext db, BudgetAccess ac
 
     private static Result<SubCategoryType?> Validate(ListAllocationsInput input)
     {
-        var errors = new List<IError>();
-        if (input.Year is null)
-        {
-            errors.Add(new Error("Year is required"));
-        }
-        else
-        {
-            errors.AddRange(YearMonth.Create(input.Year.Value, input.Month ?? 1).Errors);
-        }
-
-        var type = input.Type is null ? Result.Ok<SubCategoryType?>(null) : SubCategoryTypes.ParseRequired(input.Type).Map(t => (SubCategoryType?)t);
+        var errors = new List<IError>(input.Year is { } year ? YearMonth.Create(year, input.Month ?? 1).Errors : [new Error("Year is required")]);
+        var type = TypeFilter(input.Type);
         errors.AddRange(type.Errors);
         if (input.IncludeEmpty && input.Month is null)
         {
@@ -66,12 +57,15 @@ public sealed class ListAllocationsService(TakamuraDbContext db, BudgetAccess ac
         return errors.Count > 0 ? Result.Fail(errors) : type;
     }
 
+    private static Result<SubCategoryType?> TypeFilter(string? type) =>
+        type is null ? Result.Ok<SubCategoryType?>(null) : SubCategoryTypes.ParseRequired(type).Map(t => (SubCategoryType?)t);
+
     private async Task<AllocationList> Read(ListAllocationsInput input, SubCategoryType? type, CancellationToken cancellationToken)
     {
-        var envelopes = db.SubCategories.Where(s => s.Category.BudgetId == input.BudgetId);
-        envelopes = input.SubCategoryId is { } subCategoryId ? envelopes.Where(s => s.Id == subCategoryId) : envelopes;
-        envelopes = input.CategoryId is { } categoryId ? envelopes.Where(s => s.CategoryId == categoryId) : envelopes;
-        envelopes = type is { } wanted ? envelopes.Where(s => s.Type == wanted) : envelopes;
+        var envelopes = db.SubCategories.Where(s => s.Category.BudgetId == input.BudgetId)
+            .WhereIf(input.SubCategoryId is not null, s => s.Id == input.SubCategoryId)
+            .WhereIf(input.CategoryId is not null, s => s.CategoryId == input.CategoryId)
+            .WhereIf(type is not null, s => s.Type == type);
         var allocations = db.Allocations.Where(a => a.BudgetId == input.BudgetId && a.Year == input.Year && (input.Month == null || a.Month == input.Month));
 
         var rows = await (

@@ -48,9 +48,13 @@ public sealed class SetMonthBudgetService(TakamuraDbContext db, BudgetAccess acc
         return MonthPlans.For(monthBudget, allocated, pool.WithMonthBudget(month, amount)) with { Created = existing is null };
     }
 
+    // Replacing names the version it read (C10) and only an open month (C15).
+    private static Result Replaceable(MonthBudget? existing, string? ifMatch) =>
+        existing is null ? Result.Ok() : RowVersions.Check(existing.RowVersion, ifMatch, MonthPlans.Messages.Changed).Bind(existing.EnsureOpen);
+
     private static Result Check(MonthBudget? existing, string? ifMatch, decimal amount, decimal allocated, PoolLedger pool, YearMonth month)
     {
-        var current = existing is null ? Result.Ok() : RowVersions.Check(existing.RowVersion, ifMatch, MonthPlans.Messages.Changed).Bind(existing.EnsureOpen);
+        var current = Replaceable(existing, ifMatch);
         if (current.IsFailed)
         {
             return current;

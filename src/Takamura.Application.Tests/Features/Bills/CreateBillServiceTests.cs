@@ -95,8 +95,7 @@ public sealed class CreateBillServiceTests(SqlServerFixture sql)
     public async Task Only_editors_record_bills()
     {
         var plan = await Plan();
-        var viewer = await TestUsers.Create(sql);
-        await TestBudgets.AddMember(sql, plan.Budget, viewer, BudgetRole.Viewer);
+        var viewer = await TestBudgets.Member(sql, plan.Budget, BudgetRole.Viewer);
 
         Assert.IsType<ForbiddenError>(Assert.Single((await Create(plan with { Me = viewer }, Line(plan.Luz, 1m))).Errors));
         Assert.IsType<NotFoundError>(Assert.Single((await Create(plan with { Me = await TestUsers.Create(sql) }, Line(plan.Luz, 1m))).Errors));

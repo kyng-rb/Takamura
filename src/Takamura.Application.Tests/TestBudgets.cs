@@ -16,6 +16,14 @@ public static class TestBudgets
         return budget.Id;
     }
 
+    /// <summary>A new user who joins the budget with the role.</summary>
+    public static async Task<int> Member(SqlServerFixture sql, int budgetId, BudgetRole role)
+    {
+        var userId = await TestUsers.Create(sql);
+        await AddMember(sql, budgetId, userId, role);
+        return userId;
+    }
+
     public static async Task AddMember(SqlServerFixture sql, int budgetId, int userId, BudgetRole role)
     {
         await using var db = sql.CreateContext(new());

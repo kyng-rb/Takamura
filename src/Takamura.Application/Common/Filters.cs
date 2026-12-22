@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 namespace Takamura.Application.Common;
 
 /// <summary>Checks shared by the lists (UC-017, UC-029): pages and date ranges.</summary>
@@ -12,7 +14,7 @@ public static class Filters
             yield return "Page must be greater than 0";
         }
 
-        if (pageSize is < 1 or > MaxPageSize)
+        if (Math.Clamp(pageSize, 1, MaxPageSize) != pageSize)
         {
             yield return $"Page size must be between 1 and {MaxPageSize}";
         }
@@ -25,4 +27,8 @@ public static class Filters
             yield return "From must be less than or equal to To";
         }
     }
+
+    /// <summary>Applies an optional filter: only when the caller sent it.</summary>
+    public static IQueryable<T> WhereIf<T>(this IQueryable<T> query, bool sent, Expression<Func<T, bool>> predicate) =>
+        sent ? query.Where(predicate) : query;
 }

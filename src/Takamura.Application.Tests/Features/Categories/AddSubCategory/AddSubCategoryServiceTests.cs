@@ -74,8 +74,7 @@ public sealed class AddSubCategoryServiceTests(SqlServerFixture sql)
     public async Task A_viewer_cannot_add_subcategories()
     {
         var (_, budget, category, _) = await Tree();
-        var viewer = await TestUsers.Create(sql);
-        await TestBudgets.AddMember(sql, budget, viewer, BudgetRole.Viewer);
+        var viewer = await TestBudgets.Member(sql, budget, BudgetRole.Viewer);
 
         Assert.IsType<ForbiddenError>(Assert.Single((await Add(viewer, category, "Internet", null)).Errors));
     }

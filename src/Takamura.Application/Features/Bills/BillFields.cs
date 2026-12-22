@@ -9,11 +9,12 @@ public static class BillFields
     public const int QuantityDecimals = 3;
 
     /// <summary>No currency means dollars; otherwise USD or NIO, ignoring case (C2, DEC-016).</summary>
-    public static Result<Currency> Currency(string? currency, string field = "Currency") =>
-        currency is null ? Bills.Currency.USD
-        : Enum.TryParse<Currency>(currency.Trim(), ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) && !int.TryParse(currency, out _)
-            ? parsed
-            : Result.Fail($"{field} must be USD or NIO");
+    public static Result<Currency> Currency(string? currency, string field = "Currency") => currency?.Trim().ToUpperInvariant() switch
+    {
+        null or "USD" => Bills.Currency.USD,
+        "NIO" => Bills.Currency.NIO,
+        _ => Result.Fail($"{field} must be USD or NIO"),
+    };
 
     /// <summary>Optional text: trimmed, blank is none, at most 100 characters.</summary>
     public static Result<string?> Optional(string? text, string where)

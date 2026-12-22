@@ -91,8 +91,7 @@ public sealed class CreatePoolEntryServiceTests(SqlServerFixture sql)
     public async Task Only_editors_of_an_active_budget_record_money()
     {
         var (me, budget) = await OwnBudget(sql);
-        var viewer = await TestUsers.Create(sql);
-        await TestBudgets.AddMember(sql, budget, viewer, BudgetRole.Viewer);
+        var viewer = await TestBudgets.Member(sql, budget, BudgetRole.Viewer);
 
         var asViewer = await Create(viewer, budget, "2027-02-01", "Salario", 10m);
         var asStranger = await Create(await TestUsers.Create(sql), budget, "2027-02-01", "Salario", 10m);

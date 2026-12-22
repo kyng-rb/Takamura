@@ -47,8 +47,7 @@ public sealed class CategoriesEndpointsTests(SqlServerFixture sql) : IDisposable
     public async Task A_viewer_gets_403_and_a_stranger_404()
     {
         var (_, budget) = await OwnBudget();
-        var viewer = await TestUsers.Create(sql);
-        await TestBudgets.AddMember(sql, budget, viewer, BudgetRole.Viewer);
+        var viewer = await TestBudgets.Member(sql, budget, BudgetRole.Viewer);
         var body = new { description = "Casa", subCategories = new[] { new { description = "Luz" } } };
 
         var asViewer = await (await _api.CreateClient(sql, viewer)).PostAsJsonAsync(Categories(budget), body);

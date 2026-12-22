@@ -99,8 +99,7 @@ public sealed class SetMonthBudgetServiceTests(SqlServerFixture sql)
     public async Task Only_editors_set_month_budgets()
     {
         var (_, budget) = await OwnBudget(sql);
-        var viewer = await TestUsers.Create(sql);
-        await TestBudgets.AddMember(sql, budget, viewer, BudgetRole.Viewer);
+        var viewer = await TestBudgets.Member(sql, budget, BudgetRole.Viewer);
 
         Assert.IsType<ForbiddenError>(Assert.Single((await Set(viewer, budget, 2027, 2, 10m)).Errors));
         Assert.IsType<NotFoundError>(Assert.Single((await Set(await TestUsers.Create(sql), budget, 2027, 2, 10m)).Errors));

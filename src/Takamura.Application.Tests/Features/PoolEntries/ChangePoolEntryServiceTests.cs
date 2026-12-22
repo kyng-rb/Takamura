@@ -82,8 +82,7 @@ public sealed class ChangePoolEntryServiceTests(SqlServerFixture sql)
     {
         var (me, budget) = await OwnBudget(sql);
         var entry = await TestMoney.PoolEntry(sql, me, budget, "2027-01-10", 1000m);
-        var viewer = await TestUsers.Create(sql);
-        await TestBudgets.AddMember(sql, budget, viewer, BudgetRole.Viewer);
+        var viewer = await TestBudgets.Member(sql, budget, BudgetRole.Viewer);
 
         Assert.IsType<ForbiddenError>(Assert.Single((await Change(viewer, entry, await Version(entry), amount: 5m)).Errors));
         Assert.Equal("Pool entry does not exist", Assert.Single((await Delete(await TestUsers.Create(sql), entry, "1")).Errors).Message);

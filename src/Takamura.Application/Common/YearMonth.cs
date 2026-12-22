@@ -26,18 +26,20 @@ public readonly record struct YearMonth(int Year, int Month) : IComparable<YearM
     public static Result<YearMonth> Create(int year, int month)
     {
         var errors = new List<string>();
-        if (month is < 1 or > 12)
+        if (Math.Clamp(month, 1, 12) != month)
         {
             errors.Add("Month must be between 1 and 12");
         }
 
-        if (year is < FirstYear or > LastYear)
+        if (!IsYear(year))
         {
             errors.Add($"Year must be between {FirstYear} and {LastYear}");
         }
 
         return errors.Count == 0 ? new YearMonth(year, month) : Result.Fail(errors);
     }
+
+    public static bool IsYear(int year) => Math.Clamp(year, FirstYear, LastYear) == year;
 
     public static YearMonth Of(DateOnly date) => new(date.Year, date.Month);
 

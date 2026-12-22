@@ -74,8 +74,7 @@ public sealed class RetrieveCategoryTreeServiceTests(SqlServerFixture sql)
     {
         var owner = await TestUsers.Create(sql);
         var budget = await TestBudgets.Create(sql, owner, "Casa");
-        var viewer = await TestUsers.Create(sql);
-        await TestBudgets.AddMember(sql, budget, viewer, BudgetRole.Viewer);
+        var viewer = await TestBudgets.Member(sql, budget, BudgetRole.Viewer);
         await TestCategories.Create(sql, owner, budget, "Ahorro", 2, ("Fondo de emergencia", SubCategoryType.Saving), ("Navidad", SubCategoryType.SinkingFund));
         var (servicios, subs) = await TestCategories.Create(sql, owner, budget, "Servicios", 1, ("Luz", SubCategoryType.Regular), ("Agua", SubCategoryType.Regular));
         await using var db = sql.CreateContext(TestUsers.SignedIn(owner));

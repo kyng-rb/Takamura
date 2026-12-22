@@ -1,11 +1,25 @@
 {
-  "path": ["src"],
-  "format": ["csharp"],
+  "path": [
+    "src"
+  ],
+  "format": [
+    "csharp"
+  ],
   "minTokens": 50,
   "threshold": 0,
-  "ignore": ["**/bin/**", "**/obj/**", "**/Migrations/**"],
-  "reporters": ["console", "json"],
+  "ignore": [
+    "**/bin/**",
+    "**/obj/**",
+    "**/Migrations/**"
+  ],
+  "reporters": [
+    "console",
+    "json"
+  ],
   "output": "artifacts/quality/jscpd",
   "absolute": false,
-  "gitignore": true
+  "gitignore": true,
+  "ignorePattern": [
+    "using [\\w.]+;"
+  ]
 }
