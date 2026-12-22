@@ -17,14 +17,14 @@ public sealed class TransferOwnershipService(TakamuraDbContext db, BudgetAccess 
 {
     public async Task<Result> Handle(TransferOwnershipInput input, CancellationToken cancellationToken)
     {
-        if (input.UserId is not { } heir)
-        {
-            return Result.Fail("User id is required");
-        }
+        var allowed = input.UserId is { } heir ? await Allowed(input.BudgetId, heir, cancellationToken) : Result.Fail("User id is required");
+        return allowed.IsFailed ? allowed : await Transfer(input.BudgetId, input.UserId!.Value, cancellationToken);
+    }
 
-        var allowed = await access.CanManageActive(input.BudgetId, cancellationToken);
-        allowed = allowed.IsSuccess && heir == currentUser.Id ? Result.Fail("You already own this budget") : allowed;
-        return allowed.IsFailed ? allowed : await Transfer(input.BudgetId, heir, cancellationToken);
+    private async Task<Result> Allowed(int budgetId, int heir, CancellationToken cancellationToken)
+    {
+        var managed = await access.CanManageActive(budgetId, cancellationToken);
+        return managed.IsSuccess && heir == currentUser.Id ? Result.Fail("You already own this budget") : managed;
     }
 
     private async Task<Result> Transfer(int budgetId, int heir, CancellationToken cancellationToken)

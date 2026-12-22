@@ -71,6 +71,9 @@ public sealed class BudgetInvitation : EntityBase, IBudgetRow
     /// <summary>UC-004: only a pending invitation that has not expired can be answered.</summary>
     public bool IsOpen(DateTime now) => State == InvitationState.Pending && ExpiresAt > now;
 
+    /// <summary>UC-004 A2: whoever accepted it is the last one who changed it.</summary>
+    public bool WasAcceptedBy(int? userId) => State == InvitationState.Accepted && userId is not null && LastUpdatedByUserId == userId;
+
     public void Accept() => State = InvitationState.Accepted;
 
     public void Decline() => State = InvitationState.Declined;

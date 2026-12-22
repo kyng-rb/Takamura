@@ -49,7 +49,7 @@ public sealed class AcceptInvitationService(TakamuraDbContext db, CurrentUser cu
     // Null when the caller may join, or already joined through this invitation (A2).
     private async Task<Result<JoinedBudget>?> Refusal(BudgetInvitation invitation, int? userId, CancellationToken cancellationToken)
     {
-        if (invitation.State == InvitationState.Accepted && userId is not null && invitation.LastUpdatedByUserId == userId)
+        if (invitation.WasAcceptedBy(userId))
         {
             return null;
         }
@@ -59,7 +59,9 @@ public sealed class AcceptInvitationService(TakamuraDbContext db, CurrentUser cu
             return Result.Fail(new NotFoundError(InvitationAnswers.Missing));
         }
 
-        var member = userId is not null && await db.BudgetMembers.AnyAsync(m => m.BudgetId == invitation.BudgetId && m.UserId == userId, cancellationToken);
-        return member ? Result.Fail<JoinedBudget>("You are already a member of this budget") : null;
+        return await IsMember(invitation.BudgetId, userId, cancellationToken) ? Result.Fail<JoinedBudget>("You are already a member of this budget") : null;
     }
+
+    private async Task<bool> IsMember(int budgetId, int? userId, CancellationToken cancellationToken) =>
+        userId is not null && await db.BudgetMembers.AnyAsync(m => m.BudgetId == budgetId && m.UserId == userId, cancellationToken);
 }
