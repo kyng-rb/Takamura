@@ -5,6 +5,7 @@ using Takamura.Application.Features.Allocations;
 using Takamura.Application.Features.Bills;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Categories;
+using Takamura.Application.Features.History;
 using Takamura.Application.Features.Invitations;
 using Takamura.Application.Features.Months;
 using Takamura.Application.Features.PoolEntries;
@@ -52,6 +53,8 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
 
     public DbSet<BudgetInvitation> BudgetInvitations => Set<BudgetInvitation>();
 
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
     private int? CurrentUserId => currentUser.SignedInId;
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -82,15 +85,42 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
         modelBuilder.Entity<Bill>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
         modelBuilder.Entity<SinkingFundTarget>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
         modelBuilder.Entity<BudgetInvitation>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
+        modelBuilder.Entity<AuditEntry>().HasQueryFilter(MembershipFilter, e => e.BudgetId == null || e.Budget!.Members.Any(m => m.UserId == CurrentUserId));
 
         // A line is part of its bill: it goes when the bill goes, and only the bill's members see it.
         modelBuilder.Entity<BillLine>().HasQueryFilter(SoftDeleteFilter, l => l.Bill.Status != EntityStatus.Deleted);
         modelBuilder.Entity<BillLine>().HasQueryFilter(MembershipFilter, l => l.Bill.Budget.Members.Any(m => m.UserId == CurrentUserId));
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Stamps the bookkeeping (C6, C7) and writes the audit entries (UC-041) in the same transaction as the change (NFR-DATA-10):
+    /// the caller's, or one opened here. Changes made with ExecuteUpdate bypass both.
+    /// </summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
+        AuditTrail.TouchBillsOfChangedLines(ChangeTracker);
+        Stamp(now);
+        var trail = AuditTrail.Capture(ChangeTracker);
+        if (trail.IsEmpty)
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        await using var own = Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(cancellationToken) : null;
+        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        AuditEntries.AddRange(await trail.Entries(this, currentUser.SignedInId, now, cancellationToken));
+        await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (own is not null)
+        {
+            await own.CommitAsync(cancellationToken);
+        }
+
+        return saved;
+    }
+
+    private void Stamp(DateTime now)
+    {
         foreach (var entry in ChangeTracker.Entries<EntityBase>().ToList())
         {
             if (entry.State == EntityState.Added)
@@ -108,8 +138,6 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
                 entry.Entity.MarkUpdated(now, currentUser.SignedInId);
             }
         }
-
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
     private static LambdaExpression NotDeleted(Type type)

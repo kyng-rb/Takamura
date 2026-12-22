@@ -16,7 +16,7 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222204814_AddInvitations";
+    public override string LastMigrationId => "20261222212433_AddAuditEntries";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -419,6 +419,53 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("[Status] <> 'Deleted'");
 
                 b.ToTable("SubCategories");
+            });
+
+        modelBuilder.Entity("Takamura.Application.Features.History.AuditEntry", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.Property<DateTime>("At")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("BudgetId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Changes")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("Entity")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(30)");
+
+                b.Property<int>("EntityId")
+                    .HasColumnType("int");
+
+                b.Property<int?>("UserId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("BudgetId", "Id");
+
+                b.HasIndex("BudgetId", "Entity", "EntityId");
+
+                b.ToTable("AuditEntries");
             });
 
         modelBuilder.Entity("Takamura.Application.Features.Invitations.BudgetInvitation", b =>
@@ -851,6 +898,21 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Category");
+            });
+
+        modelBuilder.Entity("Takamura.Application.Features.History.AuditEntry", b =>
+            {
+                b.HasOne("Takamura.Application.Features.Budgets.Budget", "Budget")
+                    .WithMany()
+                    .HasForeignKey("BudgetId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Takamura.Application.Features.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Budget");
             });
 
         modelBuilder.Entity("Takamura.Application.Features.Invitations.BudgetInvitation", b =>

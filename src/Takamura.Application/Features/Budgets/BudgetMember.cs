@@ -24,7 +24,7 @@ public static class MemberRoles
 }
 
 /// <summary>A user's role in a budget. C1: a caller sees a budget only through one of these.</summary>
-public sealed class BudgetMember : EntityBase
+public sealed class BudgetMember : EntityBase, IBudgetRow
 {
     private BudgetMember(int userId, BudgetRole role)
     {
