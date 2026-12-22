@@ -33,6 +33,12 @@ dotnet ef migrations add <Name> --project src/Takamura.Application --output-dir 
 dotnet ef database update --project src/Takamura.Application   # local database only
 ```
 
+Local token (UC-001, DEC-003): the API reads tokens like Entra's, and locally `dotnet user-jwts` signs them. `src/Takamura.API/appsettings.Development.json` (gitignored) needs `Auth:SubjectClaim` = `sub` and an email in `Auth:AllowedEmails`; `user-jwts create` writes the issuer and audiences there and keeps the key in user secrets:
+
+```bash
+dotnet user-jwts create --project src/Takamura.API --name <subject> --scope access_as_user --claim email=<allowed email> --output token
+```
+
 "Verify" means: the solution builds with no new warnings, every test passes (integration tests start their own SQL Server with Testcontainers, so Docker must be running), and, when behaviour changed, a smoke test against the local database below.
 
 ### Quality gates (ub-mode in .NET)

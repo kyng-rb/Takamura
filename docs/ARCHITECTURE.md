@@ -87,7 +87,9 @@ Rules:
 - Errors are typed so the API can map them to status codes (NFR-API-02): validation → 400, forbidden → 403, not found → 404, stale version → 412, missing version → 428.
 - Reads use `AsNoTracking()` and project with `Select`. Writes that touch several rows are atomic (NFR-DATA-04).
 
-In API, an action is `<Verb><Thing>Endpoint.cs`, a static class with `Map(RouteGroupBuilder group)`, plus `<Verb><Thing>Request.cs` when the body or route needs mapping to the input. The endpoint maps the service's `Result` to HTTP and declares every response type and its OpenAPI metadata (NFR-API-04).
+In API, an action is `<Verb><Thing>Endpoint.cs`, a static class with `Map(RouteGroupBuilder group)`, plus `<Verb><Thing>Request.cs` when the body or route needs mapping to the input. The endpoint maps the service's `Result` to HTTP and declares every response type and its OpenAPI metadata (NFR-API-04): `WithName`, `WithSummary`, the feature's `WithTags`, and `Produces` for each status.
+
+Versions travel as text: an output that carries its row's version implements `IVersioned` (`RowVersion`, the `rowversion` as a number in a string, from `RowVersions.Format`). `ToVersioned()` answers 200 with that version as the `ETag`; `ToCreated(location)` answers 201 with the `ETag` and the `Location` of the record's GET (NFR-API-03, C10).
 
 Routes have at most three `/` (DEC-019). A feature maps two route groups: `api/budgets/{id}/<plural>` for listing and creating, and `api/<plural>/{recordId}` for reading, changing and deleting one record (`api/budgets/{id}/bills` and `api/bills/{billId}`). An action on a record is one word after its id (`api/months/{monthBudgetId}/close`). Years, months and other values that are not ids go in the body or the query.
 
@@ -108,23 +110,29 @@ builder.Services
     .AddBills()
     .AddBudgets();
 
-app.MapBills();
-app.MapBudgets();
+var api = app.MapGroup("api")
+    .RequireAuthorization()
+    .AddEndpointFilter(new AuthenticateUserFilter(...));
+api.MapBills();
+api.MapBudgets();
 ```
 
 There are two calls per feature because ASP.NET Core registers services before the app is built and maps routes after. There is no discovery by reflection.
+
+Every feature maps under the `api` group (`Map<Feature>(this IEndpointRouteBuilder api)`). The group needs a valid bearer token with the scope `access_as_user` (NFR-SEC-01; the same policy is the fallback for anything outside it) and runs `AuthenticateUserFilter`, which signs the caller in (UC-001) before any endpoint runs. Services read the caller through `ICurrentUser`. Only `health`, and the OpenAPI document and Scalar outside Production, allow anonymous callers.
 
 ## Database
 
 - A new, empty SQL Server database whose schema comes only from this repo's migrations. No data is migrated from the previous version (DEC-011).
 - One `DbContext` in `Infrastructure/Database`. It applies every `IEntityTypeConfiguration` in the assembly, so a feature's configuration lives next to its entity.
-- Entities inherit `EntityBase` from `Common` and are created through static factories.
-- Conventions are set once in the `DbContext`: money as `decimal` (NFR-DATA-01), user text as `nvarchar` (NFR-DATA-06), enums as strings, `DateTime` as UTC `datetime2` (NFR-DATA-09).
-- Migrations are generated with `dotnet ef`, never edited by hand.
+- Entities inherit `EntityBase` from `Common` and are created through static factories. The `DbContext` fills `EntityBase` on save (status, timestamps, author from `CurrentUser`); nothing else writes it.
+- Conventions are set once in the `DbContext`: money as `decimal` (NFR-DATA-01), user text as `nvarchar(100)` (NFR-DATA-06), enums as `varchar(20)` strings, `DateTime` as UTC `datetime2` (NFR-DATA-09), `RowVersion` as `rowversion`.
+- Two named query filters live in the `DbContext` (NFR-SEC-03): `SoftDelete` on every entity, and `Membership` on every budget-owned entity, which shows only rows of budgets the caller is a member of (C1). Unique indexes ignore deleted rows with `TakamuraDbContext.NotDeletedSql`. Ignoring a filter is the exception: authentication ignores `SoftDelete` to find disabled users.
+- Migrations are generated with `dotnet ef`, never edited by hand. Their folder's `.editorconfig` marks them as generated code, so analyzers skip them.
 
 ## Tests
 
-`Takamura.Application.Tests` mirrors the folders of Application. Each action gets its tests before its code (`ub-mode`). Tests call `Handle` the way the API does and check what a user would see. Integration tests start their own SQL Server with Testcontainers, never Azure and never the local development database (NFR-TEST-02). `Takamura.API.Tests` checks what only HTTP shows (status codes, problem details, routes) through `TakamuraApi`, the real API in memory, sharing one throwaway SQL Server per run (`SqlServerFixture`). Test names read as sentences with underscores. Quality gates (CRAP, duplication, mutation) are listed in `CLAUDE.md` and run with `scripts/quality.sh` (NFR-TEST-06).
+`Takamura.Application.Tests` mirrors the folders of Application. Each action gets its tests before its code (`ub-mode`). Tests call `Handle` the way the API does and check what a user would see. Integration tests start their own SQL Server with Testcontainers, never Azure and never the local development database (NFR-TEST-02): `SqlServerFixture` starts one per test project and applies the migrations. Tests don't clean up; each creates its own users (`TestUsers`, `TestBudgets` arrange data), so their data never meets. The fixture and these helpers live in `Takamura.Application.Tests` and are linked into `Takamura.API.Tests`. `Takamura.API.Tests` checks what only HTTP shows (status codes, problem details, routes, ETag) through `TakamuraApi`, the real API in memory, with `TestTokens` signed by a key only the test run knows. Test names read as sentences with underscores. Quality gates (CRAP, duplication, mutation) are listed in `CLAUDE.md` and run with `scripts/quality.sh` (NFR-TEST-06).
 
 ## Adding to the architecture
 
