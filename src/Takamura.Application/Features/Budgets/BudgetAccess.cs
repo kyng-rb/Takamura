@@ -49,15 +49,14 @@ public sealed class BudgetAccess(TakamuraDbContext db, ICurrentUser currentUser)
     }
 
     /// <summary>Renaming, archiving, deleting, sharing and transferring the budget: the Owner only.</summary>
-    public async Task<Result> CanManage(int budgetId, CancellationToken cancellationToken)
-    {
-        var membership = await Find(budgetId, cancellationToken);
-        if (membership.IsFailed)
-        {
-            return membership.ToResult();
-        }
+    public async Task<Result> CanManage(int budgetId, CancellationToken cancellationToken) =>
+        (await Owned(budgetId, cancellationToken)).ToResult();
 
-        return membership.Value.Role == BudgetRole.Owner ? Result.Ok() : Result.Fail(new ForbiddenError("Only the owner can do this"));
+    /// <summary>Inviting, changing a role and transferring: the Owner only, in a budget that isn't archived (C12).</summary>
+    public async Task<Result> CanManageActive(int budgetId, CancellationToken cancellationToken)
+    {
+        var owned = await Owned(budgetId, cancellationToken);
+        return owned.IsFailed ? owned.ToResult() : owned.Value.IsArchived ? Result.Fail("Budget is archived") : Result.Ok();
     }
 
     /// <summary>
@@ -146,6 +145,14 @@ public sealed class BudgetAccess(TakamuraDbContext db, ICurrentUser currentUser)
             .Select(b => new Membership(b.Members.Where(m => m.UserId == currentUser.Id).Select(m => m.Role).First(), b.IsArchived))
             .SingleOrDefaultAsync(cancellationToken);
         return membership is null ? Result.Fail(new NotFoundError("Budget does not exist")) : membership;
+    }
+
+    private async Task<Result<Membership>> Owned(int budgetId, CancellationToken cancellationToken)
+    {
+        var membership = await Find(budgetId, cancellationToken);
+        return membership.IsFailed || membership.Value.Role == BudgetRole.Owner
+            ? membership
+            : Result.Fail(new ForbiddenError("Only the owner can do this"));
     }
 
     private sealed record Membership(BudgetRole Role, bool IsArchived);

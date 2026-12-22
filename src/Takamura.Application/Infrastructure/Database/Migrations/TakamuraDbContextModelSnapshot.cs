@@ -16,7 +16,7 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222202245_AddSinkingFunds";
+    public override string LastMigrationId => "20261222204814_AddInvitations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -421,6 +421,77 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SubCategories");
             });
 
+        modelBuilder.Entity("Takamura.Application.Features.Invitations.BudgetInvitation", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("BudgetId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("CreatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTime>("ExpiresAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime>("LastUpdateAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("LastUpdatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.Property<byte[]>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("binary(32)")
+                    .IsFixedLength();
+
+                b.HasKey("Id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.HasIndex("BudgetId", "Email");
+
+                b.ToTable("BudgetInvitations");
+            });
+
         modelBuilder.Entity("Takamura.Application.Features.Months.MonthBudget", b =>
             {
                 var id = b.Property<int>("Id")
@@ -780,6 +851,17 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Category");
+            });
+
+        modelBuilder.Entity("Takamura.Application.Features.Invitations.BudgetInvitation", b =>
+            {
+                b.HasOne("Takamura.Application.Features.Budgets.Budget", "Budget")
+                    .WithMany()
+                    .HasForeignKey("BudgetId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Budget");
             });
 
         modelBuilder.Entity("Takamura.Application.Features.Months.MonthBudget", b =>

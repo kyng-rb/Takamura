@@ -1,3 +1,4 @@
+using FluentResults;
 using Takamura.Application.Common;
 
 namespace Takamura.Application.Features.Budgets;
@@ -8,6 +9,18 @@ public enum BudgetRole
     Owner,
     Editor,
     Viewer,
+}
+
+/// <summary>The roles an owner gives to someone else (UC-003, UC-005): there is only one Owner, and ownership moves only by transfer.</summary>
+public static class MemberRoles
+{
+    private static readonly BudgetRole[] Given = [BudgetRole.Editor, BudgetRole.Viewer];
+
+    public static Result<BudgetRole> Parse(string? role)
+    {
+        var name = Given.Select(r => r.ToString()).FirstOrDefault(n => string.Equals(n, role?.Trim(), StringComparison.OrdinalIgnoreCase));
+        return name is null ? Result.Fail($"Role must be one of: {string.Join(", ", Given)}") : Enum.Parse<BudgetRole>(name);
+    }
 }
 
 /// <summary>A user's role in a budget. C1: a caller sees a budget only through one of these.</summary>

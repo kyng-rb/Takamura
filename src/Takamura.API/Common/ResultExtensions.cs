@@ -24,6 +24,10 @@ public static class ResultExtensions
             ? new WithETag(Results.Created(location(result.Value), result.Value), result.Value.RowVersion)
             : Problem(result.Errors);
 
+    /// <summary>201 with the value and the Location of its list, for a row the caller never edits (no ETag).</summary>
+    public static IResult ToCreatedAt<T>(this Result<T> result, string location) =>
+        result.IsSuccess ? Results.Created(location, result.Value) : Problem(result.Errors);
+
     private static IResult Problem(IReadOnlyList<IError> errors)
     {
         var messages = errors.Select(e => e.Message).ToArray();

@@ -5,6 +5,7 @@ using Takamura.Application.Features.Allocations;
 using Takamura.Application.Features.Bills;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Categories;
+using Takamura.Application.Features.Invitations;
 using Takamura.Application.Features.Months;
 using Takamura.Application.Features.PoolEntries;
 using Takamura.Application.Features.SinkingFunds;
@@ -49,6 +50,8 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
 
     public DbSet<SinkingFundTarget> SinkingFundTargets => Set<SinkingFundTarget>();
 
+    public DbSet<BudgetInvitation> BudgetInvitations => Set<BudgetInvitation>();
+
     private int? CurrentUserId => currentUser.SignedInId;
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -78,6 +81,7 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
         modelBuilder.Entity<Allocation>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
         modelBuilder.Entity<Bill>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
         modelBuilder.Entity<SinkingFundTarget>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
+        modelBuilder.Entity<BudgetInvitation>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
 
         // A line is part of its bill: it goes when the bill goes, and only the bill's members see it.
         modelBuilder.Entity<BillLine>().HasQueryFilter(SoftDeleteFilter, l => l.Bill.Status != EntityStatus.Deleted);
