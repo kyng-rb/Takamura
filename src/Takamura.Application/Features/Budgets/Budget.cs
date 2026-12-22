@@ -27,6 +27,9 @@ public sealed class Budget : EntityBase
 
     public void Rename(string title) => Title = title;
 
+    /// <summary>UC-005: the budget follows its owner member.</summary>
+    public void TransferTo(int ownerUserId) => OwnerUserId = ownerUserId;
+
     /// <summary>C12: every write but the owner's rename, unarchive and delete is refused while archived.</summary>
     public void Archive() => IsArchived = true;
 

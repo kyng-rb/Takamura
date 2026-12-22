@@ -43,6 +43,9 @@ public sealed class BudgetMember : EntityBase
 
     internal static BudgetMember Owner(int userId) => new(userId, BudgetRole.Owner);
 
+    /// <summary>UC-005: a role change, or the two sides of a transfer.</summary>
+    internal void Become(BudgetRole role) => Role = role;
+
     /// <summary>UC-004: joining through an invitation.</summary>
     internal static BudgetMember Join(int budgetId, int userId, BudgetRole role) => new(budgetId, userId, role);
 }

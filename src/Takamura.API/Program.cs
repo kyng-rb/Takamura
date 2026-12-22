@@ -7,6 +7,7 @@ using Takamura.API.Features.Bills;
 using Takamura.API.Features.Budgets;
 using Takamura.API.Features.Categories;
 using Takamura.API.Features.Invitations;
+using Takamura.API.Features.Members;
 using Takamura.API.Features.Months;
 using Takamura.API.Features.PoolEntries;
 using Takamura.API.Features.SinkingFunds;
@@ -18,6 +19,7 @@ using Takamura.Application.Features.Bills;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Categories;
 using Takamura.Application.Features.Invitations;
+using Takamura.Application.Features.Members;
 using Takamura.Application.Features.Months;
 using Takamura.Application.Features.PoolEntries;
 using Takamura.Application.Features.SinkingFunds;
@@ -38,6 +40,7 @@ builder.Services
     .AddBills()
     .AddSinkingFunds()
     .AddInvitations()
+    .AddMembers()
     .AddTakamuraAuthentication()
     .AddProblemDetails()
     .AddOpenApi()
@@ -77,6 +80,7 @@ api.MapAllocations();
 api.MapBills();
 api.MapSinkingFunds();
 api.MapInvitations();
+api.MapMembers();
 api.MapBalances();
 
 app.Run();
