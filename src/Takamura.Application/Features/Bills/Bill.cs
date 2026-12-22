@@ -45,13 +45,28 @@ public sealed class Bill : EntityBase, IBudgetRow
     public static Bill Create(int budgetId, DateOnly date, string merchant, string description, Currency currency, IEnumerable<NewBillLine> lines)
     {
         var bill = new Bill(budgetId, date, merchant, description, currency);
+        bill.Number(lines);
+        return bill;
+    }
+
+    /// <summary>
+    /// UC-026: a new header and a new set of lines, so the lines always add up (lines are never edited one by one).
+    /// The caller removes the old lines from the context first: they have no history of their own.
+    /// </summary>
+    public void Replace(DateOnly date, string merchant, string description, Currency currency, IEnumerable<NewBillLine> lines)
+    {
+        (Date, Merchant, Description, Currency) = (date, merchant, description, currency);
+        Lines.Clear();
+        Number(lines);
+    }
+
+    private void Number(IEnumerable<NewBillLine> lines)
+    {
         var position = 0;
         foreach (var line in lines)
         {
-            bill.Lines.Add(new BillLine(++position, line.SubCategoryId, line.Description, line.Quantity, line.Amount));
+            Lines.Add(new BillLine(++position, line.SubCategoryId, line.Description, line.Quantity, line.Amount));
         }
-
-        return bill;
     }
 }
 

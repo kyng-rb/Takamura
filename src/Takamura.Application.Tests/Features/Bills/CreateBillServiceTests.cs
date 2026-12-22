@@ -113,9 +113,9 @@ public sealed class CreateBillServiceTests(SqlServerFixture sql)
     private static BillLineInput Line(int subCategoryId, decimal amount, string? description = null, decimal? quantity = null) =>
         new(subCategoryId, amount, description, quantity);
 
-    private Task<Result<CreatedBill>> Create(Planned plan, params BillLineInput[] lines) =>
+    private Task<Result<RecordedBill>> Create(Planned plan, params BillLineInput[] lines) =>
         Create(plan, new CreateBillInput(plan.Budget, new DateOnly(2027, 2, 10), " La Colonia ", "Compras", null, lines));
 
-    private Task<Result<CreatedBill>> Create(Planned plan, CreateBillInput input) =>
+    private Task<Result<RecordedBill>> Create(Planned plan, CreateBillInput input) =>
         Run(sql, plan.Me, (db, access, balances) => new CreateBillService(db, access, balances, Today).Handle(input, CancellationToken.None));
 }

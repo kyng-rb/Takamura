@@ -1,5 +1,9 @@
+using Microsoft.AspNetCore.Mvc;
 using Takamura.API.Common;
+using Takamura.Application.Features.Bills;
+using Takamura.Application.Features.Bills.Change;
 using Takamura.Application.Features.Bills.Create;
+using Takamura.Application.Features.Bills.Delete;
 using Takamura.Application.Features.Bills.List;
 using Takamura.Application.Features.Bills.ListMerchants;
 using Takamura.Application.Features.Bills.Retrieve;
@@ -19,7 +23,7 @@ public static class BillsEndpoints
                     .ToCreated(bill => $"/api/bills/{bill.Id}"))
             .WithName("CreateBill")
             .WithSummary("Record a bill with its lines, each on its envelope")
-            .Produces<CreatedBill>(StatusCodes.Status201Created)
+            .Produces<RecordedBill>(StatusCodes.Status201Created)
             .ProducesBudgetProblems();
         budgetBills.MapGet(
                 string.Empty,
@@ -38,8 +42,20 @@ public static class BillsEndpoints
             .Produces<MerchantList>()
             .ProducesBudgetProblems();
 
-        api.MapGroup("bills").WithTags("Bills")
-            .MapGet("{billId:int}", async (int billId, RetrieveBillService service, CancellationToken cancellationToken) =>
+        var bills = api.MapGroup("bills").WithTags("Bills");
+        bills.MapPut("{billId:int}", async (int billId, CreateBillRequest request, [FromHeader(Name = EndpointConventions.IfMatch)] string? ifMatch, ChangeBillService service, CancellationToken cancellationToken) =>
+                (await service.Handle(new ChangeBillInput(billId, request.Date, request.Merchant, request.Description, request.Currency, request.Lines, ifMatch), cancellationToken)).ToVersioned())
+            .WithName("ChangeBill")
+            .WithSummary("Replace a bill and all its lines, or record a refund by lowering them")
+            .Produces<RecordedBill>()
+            .ProducesChangeProblems();
+        bills.MapDelete("{billId:int}", async (int billId, [FromHeader(Name = EndpointConventions.IfMatch)] string? ifMatch, DeleteBillService service, CancellationToken cancellationToken) =>
+                (await service.Handle(new DeleteBillInput(billId, ifMatch), cancellationToken)).ToHttp())
+            .WithName("DeleteBill")
+            .WithSummary("Delete a duplicate or fully refunded bill")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesChangeProblems();
+        bills.MapGet("{billId:int}", async (int billId, RetrieveBillService service, CancellationToken cancellationToken) =>
                 (await service.Handle(new RetrieveBillInput(billId), cancellationToken)).ToVersioned())
             .WithName("RetrieveBill")
             .WithSummary("Get one bill with its lines and totals by envelope and category")

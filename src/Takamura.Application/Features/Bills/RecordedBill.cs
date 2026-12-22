@@ -1,0 +1,109 @@
+using FluentResults;
+using Microsoft.EntityFrameworkCore;
+using Takamura.Application.Common;
+using Takamura.Application.Features.Balances;
+using Takamura.Application.Infrastructure.Database;
+
+namespace Takamura.Application.Features.Bills;
+
+public sealed record BillLineInput(int? SubCategoryId, decimal? Amount, string? Description, decimal? Quantity);
+
+/// <summary>A line as recorded: <see cref="OriginalAmount"/> in the bill's currency, <see cref="Amount"/> in dollars (DEC-022).</summary>
+public sealed record RecordedBillLine(int Position, int SubCategoryId, string SubCategory, string? Description, decimal? Quantity, decimal OriginalAmount, decimal Amount);
+
+/// <summary>What recording (UC-025) and correcting (UC-026) answer: <see cref="Currency"/> is the bill's; <see cref="Total"/> and each line's amount are in dollars.</summary>
+public sealed record RecordedBill(
+    int Id,
+    DateOnly Date,
+    string Merchant,
+    string Description,
+    Currency Currency,
+    decimal OriginalTotal,
+    decimal Total,
+    string RowVersion,
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<RecordedBillLine> Lines) : IVersioned;
+
+/// <summary>A bill's body once checked (UC-025 steps 1–2), ready to record or to replace a bill with (UC-026).</summary>
+internal sealed record BillDraft(DateOnly Date, string Merchant, string Description, Currency Currency, IReadOnlyList<NewBillLine> Lines);
+
+/// <summary>The checks and the answer recording and correcting a bill share.</summary>
+internal static class BillDrafts
+{
+    /// <summary>Every input error together, in body order, lines named by their number (C8).</summary>
+    public static Result<BillDraft> Validate(DateOnly? date, string? merchant, string? description, string? currency, IReadOnlyList<BillLineInput>? lines, DateOnly today)
+    {
+        var day = Calendar.Past(date, today);
+        var name = Text.Required(merchant, "Merchant");
+        var about = Text.Required(description, "Description");
+        var money = BillFields.Currency(currency);
+        var requested = lines ?? [];
+        var errors = Result.Merge(day.ToResult(), name.ToResult(), about.ToResult(), money.ToResult()).Errors.Select(e => e.Message).ToList();
+        errors.AddRange(requested.Count switch
+        {
+            0 => ["A bill needs at least 1 line"],
+            > Bill.MaxLines => [$"A bill can have at most {Bill.MaxLines} lines"],
+            _ => requested.SelectMany((line, index) => Errors(line, $" on line {index + 1}")),
+        });
+        return errors.Count > 0
+            ? Result.Fail(errors)
+            : new BillDraft(day.Value, name.Value, about.Value, money.Value, [.. requested.Select(ToLine)]);
+    }
+
+    /// <summary>
+    /// Every line on an envelope of this budget (C1: a body id not found is a 400) that takes new rows (C12), unless it is in
+    /// <paramref name="alreadyOn"/>: a correction may keep a line on an envelope archived since. Answers each envelope's name.
+    /// </summary>
+    public static async Task<Result<Dictionary<int, string>>> Envelopes(
+        TakamuraDbContext db, int budgetId, BillDraft draft, IReadOnlySet<int> alreadyOn, CancellationToken cancellationToken)
+    {
+        var ids = draft.Lines.Select(l => l.SubCategoryId).Distinct().ToList();
+        var envelopes = await db.SubCategories.Where(s => ids.Contains(s.Id) && s.Category.BudgetId == budgetId)
+            .ToDictionaryAsync(s => s.Id, s => (s.Description, s.IsArchived), cancellationToken);
+        var errors = draft.Lines.Select((line, index) => envelopes.TryGetValue(line.SubCategoryId, out var envelope)
+                ? envelope.IsArchived && !alreadyOn.Contains(line.SubCategoryId) ? $"SubCategory {envelope.Description} is archived on line {index + 1}" : null
+                : $"SubCategory does not exist on line {index + 1}")
+            .OfType<string>().ToList();
+        return errors.Count > 0 ? Result.Fail(errors) : envelopes.ToDictionary(e => e.Key, e => e.Value.Description);
+    }
+
+    /// <summary>The rate the bill is shown with (C4); a bill that can't be converted is not recorded.</summary>
+    public static async Task<Result<decimal>> Rate(BillDraft draft, CancellationToken cancellationToken) =>
+        (await BalanceCalculator.Rates(cancellationToken)).On(draft.Currency, draft.Date) is { } rate ? rate : Result.Fail(RateTable.Missing(draft.Date));
+
+    /// <summary>The bill as saved, in dollars, with a warning per envelope it leaves overspent (C11).</summary>
+    public static async Task<RecordedBill> Read(
+        BalanceCalculator balances, Bill bill, IReadOnlyDictionary<int, string> envelopes, decimal rate, CancellationToken cancellationToken)
+    {
+        var saved = bill.Lines.OrderBy(l => l.Position).ToList();
+        var originals = saved.Select(l => l.OriginalAmount).ToList();
+        var usd = BillConversion.ToUsd(originals, rate);
+        var lines = saved.Zip(usd, (l, amount) =>
+            new RecordedBillLine(l.Position, l.SubCategoryId, envelopes[l.SubCategoryId], l.Description, l.Quantity, l.OriginalAmount, amount)).ToList();
+        var warnings = await Warnings(balances, bill.BudgetId, bill.Date, lines, cancellationToken);
+        return new RecordedBill(
+            bill.Id, bill.Date, bill.Merchant, bill.Description, bill.Currency, originals.Sum(), usd.Sum(), RowVersions.Format(bill.RowVersion), warnings, lines);
+    }
+
+    private static IEnumerable<string> Errors(BillLineInput line, string where)
+    {
+        var id = line.SubCategoryId is null ? Result.Fail($"SubCategory id is required{where}") : Result.Ok();
+        var amount = Money.Amount(line.Amount, a => a > 0, "must be greater than 0", where);
+        return Result.Merge(id, amount.ToResult(), BillFields.Optional(line.Description, where).ToResult(), BillFields.Quantity(line.Quantity, where).ToResult())
+            .Errors.Select(e => e.Message);
+    }
+
+    private static NewBillLine ToLine(BillLineInput line) =>
+        new(line.SubCategoryId!.Value, line.Amount!.Value, BillFields.Optional(line.Description, string.Empty).Value, line.Quantity);
+
+    private static async Task<List<string>> Warnings(
+        BalanceCalculator balances, int budgetId, DateOnly date, IReadOnlyList<RecordedBillLine> lines, CancellationToken cancellationToken)
+    {
+        var month = YearMonth.Of(date);
+        var ledger = await balances.Envelopes(budgetId, month, cancellationToken);
+        return [.. lines.DistinctBy(l => l.SubCategoryId)
+            .Select(l => (l.SubCategory, ledger.Month(l.SubCategoryId, month).Available))
+            .Where(e => e.Available < 0)
+            .Select(e => $"{e.SubCategory} is overspent by {Money.Format(-e.Available)} in {month}")];
+    }
+}
