@@ -45,10 +45,11 @@ public sealed class RetrieveProgressService(TakamuraDbContext db, BudgetAccess a
     public async Task<Result<SinkingFundsReport>> Handle(RetrieveProgressInput input, CancellationToken cancellationToken)
     {
         var month = Calendar.Month(input.Year, input.Month, Calendar.ThisMonth(time));
-        return await access.Read(input.BudgetId, month, m => Read(input.BudgetId, m, cancellationToken), cancellationToken);
+        return await access.Read(input.BudgetId, month, m => Report(input.BudgetId, m, cancellationToken), cancellationToken);
     }
 
-    private async Task<SinkingFundsReport> Read(int budgetId, YearMonth month, CancellationToken cancellationToken)
+    /// <summary>The report itself, for a caller that already checked access (UC-038).</summary>
+    public async Task<SinkingFundsReport> Report(int budgetId, YearMonth month, CancellationToken cancellationToken)
     {
         var funds = (await EnvelopeTree.Load(db, budgetId, cancellationToken)).Where(e => e.Type == SubCategoryType.SinkingFund);
         var cycles = (await db.SinkingFundTargets.AsNoTracking().Where(t => t.BudgetId == budgetId).ToListAsync(cancellationToken)).ToLookup(t => t.SubCategoryId);

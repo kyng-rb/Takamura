@@ -7,6 +7,7 @@ using Takamura.API.Features.Bills;
 using Takamura.API.Features.Budgets;
 using Takamura.API.Features.Categories;
 using Takamura.API.Features.ExchangeRates;
+using Takamura.API.Features.Health;
 using Takamura.API.Features.History;
 using Takamura.API.Features.Invitations;
 using Takamura.API.Features.Members;
@@ -28,6 +29,7 @@ using Takamura.Application.Features.Members;
 using Takamura.Application.Features.Months;
 using Takamura.Application.Features.PoolEntries;
 using Takamura.Application.Features.SinkingFunds;
+using Takamura.Application.Features.Health;
 using Takamura.Application.Features.ScheduledBills;
 using Takamura.Application.Features.Users;
 using Takamura.Application.Infrastructure;
@@ -50,6 +52,7 @@ builder.Services
     .AddHistory()
     .AddExchangeRates()
     .AddScheduledBills()
+    .AddHealth()
     .AddTakamuraAuthentication()
     .AddHostedService<ScheduledBillsWorker>()
     .AddProblemDetails()
@@ -94,6 +97,7 @@ api.MapMembers();
 api.MapHistory();
 api.MapExchangeRates();
 api.MapScheduledBills();
+api.MapHealth();
 api.MapBalances();
 
 app.Run();
