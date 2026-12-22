@@ -1,5 +1,4 @@
 using FluentResults;
-using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.PoolEntries;
@@ -91,14 +90,10 @@ public sealed class ChangePoolEntryServiceTests(SqlServerFixture sql)
         Assert.IsType<NotFoundError>(Assert.Single((await Change(me, int.MaxValue, "1", amount: 5m)).Errors));
     }
 
-    private async Task<string> Version(int entryId)
-    {
-        await using var db = sql.CreateContext(new());
-        return RowVersions.Format(db.PoolEntries.IgnoreQueryFilters().Single(e => e.Id == entryId).RowVersion);
-    }
+    private Task<string> Version(int entryId) => TestMoney.Version<PoolEntry>(sql, entryId);
 
     private Task<Result<PoolEntryOutput>> Change(int userId, int entryId, string? ifMatch, string? date = null, string? description = null, decimal? amount = null) =>
-        Run(sql, userId, (db, access, balances) => new ChangePoolEntryService(db, access, balances, Today)
+        Run(sql, userId, (_, access, balances) => new ChangePoolEntryService(access, balances, Today)
             .Handle(new ChangePoolEntryInput(entryId, date is null ? null : TestMoney.Day(date), description, amount, ifMatch), CancellationToken.None));
 
     private Task<Result> Delete(int userId, int entryId, string? ifMatch) =>

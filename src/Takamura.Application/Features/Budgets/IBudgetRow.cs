@@ -7,3 +7,6 @@ public interface IBudgetRow
 
     int BudgetId { get; }
 }
+
+/// <summary>What <see cref="BudgetAccess.WriteRow{T}"/> says when the row is missing (404) or changed since it was read (412).</summary>
+public sealed record RowMessages(string Missing, string Changed);

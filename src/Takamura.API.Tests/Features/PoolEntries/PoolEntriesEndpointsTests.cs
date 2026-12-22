@@ -20,9 +20,9 @@ public sealed class PoolEntriesEndpointsTests(SqlServerFixture sql) : IDisposabl
         var location = created.Headers.Location!;
         var read = await client.GetAsync(location);
         var noVersion = await client.PatchAsJsonAsync(location, new { amount = 900 });
-        var stale = await Send(client, HttpMethod.Patch, location, "\"1\"", new { amount = 900 });
-        var patched = await Send(client, HttpMethod.Patch, location, read.Headers.ETag!.Tag, new { amount = 900 });
-        var deleted = await Send(client, HttpMethod.Delete, location, patched.Headers.ETag!.Tag);
+        var stale = await client.Send(HttpMethod.Patch, location, "\"1\"", new { amount = 900 });
+        var patched = await client.Send(HttpMethod.Patch, location, read.Headers.ETag!.Tag, new { amount = 900 });
+        var deleted = await client.Send(HttpMethod.Delete, location, patched.Headers.ETag!.Tag);
 
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         Assert.Equal(created.Headers.ETag, read.Headers.ETag);
@@ -50,13 +50,6 @@ public sealed class PoolEntriesEndpointsTests(SqlServerFixture sql) : IDisposabl
     }
 
     public void Dispose() => _api.Dispose();
-
-    private static async Task<HttpResponseMessage> Send(HttpClient client, HttpMethod method, Uri uri, string ifMatch, object? body = null)
-    {
-        using var request = new HttpRequestMessage(method, uri) { Content = body is null ? null : JsonContent.Create(body) };
-        request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
-        return await client.SendAsync(request);
-    }
 
     private async Task<(HttpClient Client, int Budget)> OwnBudget()
     {

@@ -3,12 +3,14 @@ using Scalar.AspNetCore;
 using Takamura.API.Common;
 using Takamura.API.Features.Budgets;
 using Takamura.API.Features.Categories;
+using Takamura.API.Features.Months;
 using Takamura.API.Features.PoolEntries;
 using Takamura.API.Features.Users;
 using Takamura.API.Features.Users.Authenticate;
 using Takamura.Application.Features.Balances;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Categories;
+using Takamura.Application.Features.Months;
 using Takamura.Application.Features.PoolEntries;
 using Takamura.Application.Features.Users;
 using Takamura.Application.Infrastructure;
@@ -22,6 +24,7 @@ builder.Services
     .AddCategories()
     .AddBalances()
     .AddPoolEntries()
+    .AddMonths()
     .AddTakamuraAuthentication()
     .AddProblemDetails()
     .AddOpenApi()
@@ -56,5 +59,6 @@ api.MapUsers();
 api.MapBudgets();
 api.MapCategories();
 api.MapPoolEntries();
+api.MapMonths();
 
 app.Run();

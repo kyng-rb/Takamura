@@ -1,9 +1,7 @@
 using FluentResults;
-using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Balances;
 using Takamura.Application.Features.Budgets;
-using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.PoolEntries.Change;
 
@@ -11,36 +9,30 @@ namespace Takamura.Application.Features.PoolEntries.Change;
 public sealed record ChangePoolEntryInput(int PoolEntryId, DateOnly? Date, string? Description, decimal? Amount, string? IfMatch);
 
 /// <summary>UC-018: corrects an entry. The pool must stay ≥ 0 from the earlier of the old and the new month on (C14).</summary>
-public sealed class ChangePoolEntryService(TakamuraDbContext db, BudgetAccess access, BalanceCalculator balances, TimeProvider time)
+public sealed class ChangePoolEntryService(BudgetAccess access, BalanceCalculator balances, TimeProvider time)
 {
     public async Task<Result<PoolEntryOutput>> Handle(ChangePoolEntryInput input, CancellationToken cancellationToken)
     {
-        var budgetId = await access.CanWriteRow<PoolEntry>(input.PoolEntryId, PoolEntryFields.Missing, cancellationToken);
-        if (budgetId.IsFailed)
+        var entry = await access.WriteRow<PoolEntry>(input.PoolEntryId, PoolEntryFields.Messages, input.IfMatch, e => Change(e, input, cancellationToken), cancellationToken);
+        return entry.Map(PoolEntryOutput.From);
+    }
+
+    private async Task<Result> Change(PoolEntry entry, ChangePoolEntryInput input, CancellationToken cancellationToken)
+    {
+        var fields = PoolEntryFields.Validate(input.Date ?? entry.Date, input.Description ?? entry.Description, input.Amount ?? entry.Amount, Calendar.Today(time));
+        if (fields.IsFailed)
         {
-            return budgetId.ToResult();
+            return fields.ToResult();
         }
 
-        await using var transaction = await db.BeginBudgetWrite(budgetId.Value, cancellationToken);
-        var entry = await db.PoolEntries.SingleAsync(e => e.Id == input.PoolEntryId, cancellationToken);
-        var changed = RowVersions.Check(entry.RowVersion, input.IfMatch, PoolEntryFields.Changed)
-            .Bind(() => PoolEntryFields.Validate(input.Date ?? entry.Date, input.Description ?? entry.Description, input.Amount ?? entry.Amount, Calendar.Today(time)));
-        if (changed.IsFailed)
-        {
-            return changed.ToResult();
-        }
-
-        var (date, description, amount) = changed.Value;
-        var pool = (await balances.Pool(budgetId.Value, cancellationToken))
+        var (date, description, amount) = fields.Value;
+        var pool = (await balances.Pool(entry.BudgetId, cancellationToken))
             .WithoutEntry(YearMonth.Of(entry.Date), entry.Amount).WithEntry(YearMonth.Of(date), amount).EnsureNeverNegative();
-        if (pool.IsFailed)
+        if (pool.IsSuccess)
         {
-            return pool;
+            entry.Change(date, description, amount);
         }
 
-        entry.Change(date, description, amount);
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return PoolEntryOutput.From(entry);
+        return pool;
     }
 }

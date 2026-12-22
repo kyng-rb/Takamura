@@ -61,6 +61,33 @@ public sealed class BudgetAccess(TakamuraDbContext db, ICurrentUser currentUser)
         return allowed.IsFailed ? allowed : budgetId.Value;
     }
 
+    /// <summary>
+    /// The one way to change or delete a row addressed by its id: <see cref="CanWriteRow{T}"/>, then, as the budget's only writer,
+    /// the row's version (C10) and <paramref name="change"/>. Saves only when every check passed.
+    /// </summary>
+    public async Task<Result<T>> WriteRow<T>(int id, RowMessages messages, string? ifMatch, Func<T, Task<Result>> change, CancellationToken cancellationToken)
+        where T : EntityBase, IBudgetRow
+    {
+        var budgetId = await CanWriteRow<T>(id, messages.Missing, cancellationToken);
+        if (budgetId.IsFailed)
+        {
+            return budgetId.ToResult();
+        }
+
+        await using var transaction = await db.BeginBudgetWrite(budgetId.Value, cancellationToken);
+        var row = await db.Set<T>().SingleAsync(r => r.Id == id, cancellationToken);
+        var changed = RowVersions.Check(row.RowVersion, ifMatch, messages.Changed);
+        changed = changed.IsSuccess ? await change(row) : changed;
+        if (changed.IsFailed)
+        {
+            return changed;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return row;
+    }
+
     private async Task<Result<Membership>> Find(int budgetId, CancellationToken cancellationToken)
     {
         var membership = await db.Budgets.AsNoTracking()

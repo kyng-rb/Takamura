@@ -14,7 +14,8 @@ public sealed record PoolEntryOutput(int Id, DateOnly Date, string Description, 
 internal static class PoolEntryFields
 {
     public const string Missing = "Pool entry does not exist";
-    public const string Changed = "Pool entry was changed by someone else";
+
+    public static readonly Budgets.RowMessages Messages = new(Missing, "Pool entry was changed by someone else");
 
     public static Result<(DateOnly Date, string Description, decimal Amount)> Validate(DateOnly? date, string? description, decimal? amount, DateOnly today)
     {

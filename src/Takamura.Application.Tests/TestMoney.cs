@@ -65,5 +65,20 @@ public static class TestMoney
         await db.Set<T>().IgnoreQueryFilters().Where(e => e.Id == id).ExecuteUpdateAsync(s => s.SetProperty(e => e.Status, EntityStatus.Deleted));
     }
 
+    /// <summary>The row's current version, as a client would have read it (C10).</summary>
+    public static async Task<string> Version<T>(SqlServerFixture sql, int id)
+        where T : EntityBase
+    {
+        await using var db = sql.CreateContext(new());
+        return RowVersions.Format(await db.Set<T>().IgnoreQueryFilters().Where(e => e.Id == id).Select(e => e.RowVersion).SingleAsync());
+    }
+
+    public static async Task<string> MonthVersion(SqlServerFixture sql, int budgetId, int month)
+    {
+        await using var db = sql.CreateContext(new());
+        return RowVersions.Format(await db.MonthBudgets.IgnoreQueryFilters()
+            .Where(m => m.BudgetId == budgetId && m.Year == 2027 && m.Month == month).Select(m => m.RowVersion).SingleAsync());
+    }
+
     public static DateOnly Day(string date) => DateOnly.Parse(date, CultureInfo.InvariantCulture);
 }

@@ -1,3 +1,4 @@
+using FluentResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Takamura.Application.Common;
@@ -42,6 +43,9 @@ public sealed class MonthBudget : EntityBase, IBudgetRow
     public static MonthBudget Create(int budgetId, YearMonth month, decimal amount) => new(budgetId, month.Year, month.Month, amount);
 
     public void ChangeAmount(decimal amount) => Amount = amount;
+
+    /// <summary>C15: a closed month's budget can't change, and its allocations change only by reassigning.</summary>
+    public Result EnsureOpen() => State == MonthBudgetState.Closed ? Result.Fail($"{Period} is closed") : Result.Ok();
 
     public void Close(DateTime now)
     {
