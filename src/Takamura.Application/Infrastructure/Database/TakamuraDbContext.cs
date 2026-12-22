@@ -5,6 +5,7 @@ using Takamura.Application.Features.Allocations;
 using Takamura.Application.Features.Bills;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Categories;
+using Takamura.Application.Features.ExchangeRates;
 using Takamura.Application.Features.History;
 using Takamura.Application.Features.Invitations;
 using Takamura.Application.Features.Months;
@@ -54,6 +55,8 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
     public DbSet<BudgetInvitation> BudgetInvitations => Set<BudgetInvitation>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
 
     private int? CurrentUserId => currentUser.SignedInId;
 

@@ -6,6 +6,7 @@ using Takamura.API.Features.Balances;
 using Takamura.API.Features.Bills;
 using Takamura.API.Features.Budgets;
 using Takamura.API.Features.Categories;
+using Takamura.API.Features.ExchangeRates;
 using Takamura.API.Features.History;
 using Takamura.API.Features.Invitations;
 using Takamura.API.Features.Members;
@@ -19,6 +20,7 @@ using Takamura.Application.Features.Balances;
 using Takamura.Application.Features.Bills;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Categories;
+using Takamura.Application.Features.ExchangeRates;
 using Takamura.Application.Features.History;
 using Takamura.Application.Features.Invitations;
 using Takamura.Application.Features.Members;
@@ -44,6 +46,7 @@ builder.Services
     .AddInvitations()
     .AddMembers()
     .AddHistory()
+    .AddExchangeRates()
     .AddTakamuraAuthentication()
     .AddProblemDetails()
     .AddOpenApi()
@@ -85,6 +88,7 @@ api.MapSinkingFunds();
 api.MapInvitations();
 api.MapMembers();
 api.MapHistory();
+api.MapExchangeRates();
 api.MapBalances();
 
 app.Run();

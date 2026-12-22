@@ -121,6 +121,28 @@ public sealed class HistoryServiceTests(SqlServerFixture sql)
         Assert.Equal([(deleted, "Deleted user"), (former, "Ana")], history.Take(2).Select(i => (i.User!.UserId, i.User.DisplayName)));
     }
 
+    [Fact]
+    public async Task An_exchange_rate_change_shows_in_every_budget_s_history()
+    {
+        var (me, budget) = await OwnBudget(sql);
+        var (other, otherBudget) = await OwnBudget(sql);
+        await TestRates.Clear(sql);
+        try
+        {
+            await TestRates.Add(sql, "2005-01-01", 36.62m);
+
+            var mine = (await History(me, new(budget, Entity: "exchangerate"))).Value.Items;
+            var theirs = (await History(other, new(otherBudget, Entity: "ExchangeRate"))).Value.Items;
+
+            Assert.Equal((AuditAction.Created, "2005-01-01"), (Assert.Single(mine).Action, mine[0].Changes.GetProperty("date").GetString()));
+            Assert.Single(theirs);
+        }
+        finally
+        {
+            await TestRates.Clear(sql);
+        }
+    }
+
     private static async Task Rename(TakamuraDbContext db, int budgetId, string title) =>
         (await db.Budgets.SingleAsync(b => b.Id == budgetId)).Rename(title);
 

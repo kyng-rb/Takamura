@@ -2,6 +2,7 @@ using FluentResults;
 using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Balances;
+using Takamura.Application.Features.ExchangeRates;
 using Takamura.Application.Features.SinkingFunds;
 using Takamura.Application.Infrastructure.Database;
 
@@ -71,20 +72,32 @@ internal static class BillDrafts
         return errors.Count > 0 ? Result.Fail(errors) : envelopes.ToDictionary(e => e.Key, e => e.Value.Description);
     }
 
-    /// <summary>The rate the bill is shown with (C4); a bill that can't be converted is not recorded.</summary>
-    public static async Task<Result<decimal>> Rate(BillDraft draft, CancellationToken cancellationToken) =>
-        (await BalanceCalculator.Rates(cancellationToken)).On(draft.Currency, draft.Date) is { } rate ? rate : Result.Fail(RateTable.Missing(draft.Date));
+    /// <summary>The rate the bill is shown with (C4): dollars at 1 on its own date; a bill that can't be converted is not recorded.</summary>
+    public static async Task<Result<RateOn>> Rate(TakamuraDbContext db, BillDraft draft, CancellationToken cancellationToken)
+    {
+        if (draft.Currency == Currency.USD)
+        {
+            return new RateOn(draft.Date, 1m);
+        }
 
-    /// <summary>The bill as saved, in dollars, with a warning per envelope it leaves overspent (C11).</summary>
+        return (await ExchangeRateResolver.Table(db, cancellationToken)).Find(draft.Date) is { } rate ? rate : Result.Fail(RateTable.Missing(draft.Date));
+    }
+
+    /// <summary>The bill as saved, in dollars, with a warning per envelope it leaves overspent and one for a stale rate (C11, UC-008).</summary>
     public static async Task<RecordedBill> Read(
-        TakamuraDbContext db, BalanceCalculator balances, Bill bill, IReadOnlyDictionary<int, string> envelopes, decimal rate, YearMonth now, CancellationToken cancellationToken)
+        TakamuraDbContext db, BalanceCalculator balances, Bill bill, IReadOnlyDictionary<int, string> envelopes, RateOn rate, YearMonth now, CancellationToken cancellationToken)
     {
         var saved = bill.Lines.OrderBy(l => l.Position).ToList();
         var originals = saved.Select(l => l.OriginalAmount).ToList();
-        var usd = BillConversion.ToUsd(originals, rate);
+        var usd = BillConversion.ToUsd(originals, rate.Rate);
         var lines = saved.Zip(usd, (l, amount) =>
             new RecordedBillLine(l.Position, l.SubCategoryId, envelopes[l.SubCategoryId], l.Description, l.Quantity, l.OriginalAmount, amount)).ToList();
         List<string> warnings = [.. await Warnings(balances, bill.BudgetId, bill.Date, lines, cancellationToken), .. await Due(db, lines, now, cancellationToken)];
+        if (rate.IsStaleOn(bill.Date))
+        {
+            warnings.Add(rate.StaleWarning(bill.Date));
+        }
+
         return new RecordedBill(
             bill.Id, bill.Date, bill.Merchant, bill.Description, bill.Currency, originals.Sum(), usd.Sum(), RowVersions.Format(bill.RowVersion), warnings, lines);
     }

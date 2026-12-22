@@ -7,6 +7,7 @@ using Takamura.Application.Features.Allocations;
 using Takamura.Application.Features.Bills;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Categories;
+using Takamura.Application.Features.ExchangeRates;
 using Takamura.Application.Features.Invitations;
 using Takamura.Application.Features.Months;
 using Takamura.Application.Features.PoolEntries;
@@ -21,7 +22,7 @@ namespace Takamura.Application.Features.History;
 /// </summary>
 internal sealed class AuditTrail
 {
-    /// <summary>The names <c>?entity=</c> accepts; ScheduledBill and ExchangeRate come with their features (UC-030, UC-007).</summary>
+    /// <summary>The names <c>?entity=</c> accepts; ScheduledBill comes with its feature (UC-030).</summary>
     public static readonly string[] Entities =
         ["Allocation", "MonthBudget", "PoolEntry", "Bill", "Category", "SubCategory", "SinkingFundTarget", "ScheduledBill", "Member", "Invitation", "Budget", "ExchangeRate"];
 
@@ -37,6 +38,7 @@ internal sealed class AuditTrail
         [typeof(BudgetMember)] = "Member",
         [typeof(BudgetInvitation)] = "Invitation",
         [typeof(Budget)] = "Budget",
+        [typeof(ExchangeRate)] = "ExchangeRate",
     };
 
     // Bookkeeping every row has (C6, C7, C10): the entry itself says who, when and what happened.

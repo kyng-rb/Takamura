@@ -4,6 +4,7 @@ using Takamura.Application.Common;
 using Takamura.Application.Features.Bills;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Categories;
+using Takamura.Application.Features.ExchangeRates;
 using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Balances.CashBalance;
@@ -71,7 +72,7 @@ public sealed class RetrieveCashBalanceService(TakamuraDbContext db, BudgetAcces
         var last = month.LastDay;
         var foreign = await db.Bills.Where(b => b.BudgetId == budgetId && b.Currency != Currency.USD && b.Date <= last)
             .Select(b => new { b.Currency, b.Date }).ToListAsync(cancellationToken);
-        var rates = await BalanceCalculator.Rates(cancellationToken);
+        var rates = await ExchangeRateResolver.Table(db, cancellationToken);
         return foreign.Count(b => rates.On(b.Currency, b.Date) is null);
     }
 }

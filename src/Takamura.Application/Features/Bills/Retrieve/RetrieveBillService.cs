@@ -2,6 +2,7 @@ using FluentResults;
 using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Balances;
+using Takamura.Application.Features.ExchangeRates;
 using Takamura.Application.Features.Users;
 using Takamura.Application.Infrastructure.Database;
 
@@ -63,7 +64,7 @@ public sealed class RetrieveBillService(TakamuraDbContext db)
         }
 
         var originals = bill.Lines.Select(l => l.OriginalAmount).ToList();
-        var usd = (await BalanceCalculator.Rates(cancellationToken)).ToUsd(bill.Currency, bill.Date, originals);
+        var usd = (await ExchangeRateResolver.Table(db, cancellationToken)).ToUsd(bill.Currency, bill.Date, originals);
         var lines = bill.Lines.Select((l, i) => new BillDetailLine(
             l.Position, l.SubCategoryId, l.SubCategory, l.CategoryId, l.Category, l.Description, l.Quantity, usd?[i], l.OriginalAmount)).ToList();
         return new BillDetail(

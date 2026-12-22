@@ -70,7 +70,7 @@ public sealed class TakamuraDbContextTests(SqlServerFixture sql)
     }
 
     // Data that belongs to nobody's budget. BudgetMember is the membership itself: it is read through its filtered Budget (NFR-SEC-03).
-    private static readonly Type[] Global = [typeof(User), typeof(BudgetMember)];
+    private static readonly Type[] Global = [typeof(User), typeof(BudgetMember), typeof(Takamura.Application.Features.ExchangeRates.ExchangeRate)];
 
     [Fact]
     public async Task Removing_an_entity_keeps_its_row_marked_deleted_by_whom_removed_it()

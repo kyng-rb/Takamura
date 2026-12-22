@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Balances;
 using Takamura.Application.Features.Budgets;
+using Takamura.Application.Features.ExchangeRates;
 using Takamura.Application.Features.Users;
 using Takamura.Application.Infrastructure.Database;
 
@@ -107,7 +108,7 @@ public sealed class ListBillsService(TakamuraDbContext db, BudgetAccess access)
                 b.Id, b.Date, b.Merchant, b.Description, b.Currency, b.CreatedByUserId, b.RowVersion,
                 b.Lines.OrderBy(l => l.Position).Select(l => new RowLine(l.SubCategoryId, l.SubCategory.CategoryId, l.OriginalAmount)).ToList()))
             .ToListAsync(cancellationToken);
-        var rates = await BalanceCalculator.Rates(cancellationToken);
+        var rates = await ExchangeRateResolver.Table(db, cancellationToken);
         var items = bills.Select(b => Item(b, rates, input)).OrderByDescending(i => i.Date).ThenByDescending(i => i.Id).ToList();
         var page = items.Skip((input.Page - 1) * input.PageSize).Take(input.PageSize).ToList();
         var authorIds = page.Select(i => i.CreatedBy?.UserId).OfType<int>().Distinct().ToList();

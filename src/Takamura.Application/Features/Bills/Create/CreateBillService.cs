@@ -24,7 +24,7 @@ public sealed class CreateBillService(TakamuraDbContext db, BudgetAccess access,
     private async Task<Result<RecordedBill>> Record(int budgetId, BillDraft draft, CancellationToken cancellationToken)
     {
         var envelopes = await BillDrafts.Envelopes(db, budgetId, draft, new HashSet<int>(), cancellationToken);
-        var rate = envelopes.IsFailed ? envelopes.ToResult() : await BillDrafts.Rate(draft, cancellationToken);
+        var rate = envelopes.IsFailed ? envelopes.ToResult() : await BillDrafts.Rate(db, draft, cancellationToken);
         if (rate.IsFailed)
         {
             return rate.ToResult();

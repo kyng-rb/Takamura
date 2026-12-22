@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
+using Takamura.Application.Features.ExchangeRates;
 using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Balances;
@@ -42,7 +43,7 @@ public sealed class BalanceCalculator(TakamuraDbContext db)
             .Select(l => new { l.BillId, l.Bill.Date, l.Bill.Currency, l.Position, l.SubCategoryId, l.OriginalAmount })
             .ToListAsync(cancellationToken);
 
-        var rates = await Rates(cancellationToken);
+        var rates = await ExchangeRateResolver.Table(db, cancellationToken);
         var ledger = allocations.Aggregate(EnvelopeLedger.Empty, (envelopes, a) => envelopes.WithAssigned(a.SubCategoryId, new(a.Year, a.Month), a.Amount));
         foreach (var bill in lines.GroupBy(l => l.BillId).Select(g => g.OrderBy(l => l.Position).ToList()))
         {
@@ -58,8 +59,4 @@ public sealed class BalanceCalculator(TakamuraDbContext db)
 
         return ledger;
     }
-
-    /// <summary>The rates every read of a bill converts with (C4, DEC-022).</summary>
-    public static Task<RateTable> Rates(CancellationToken cancellationToken) =>
-        cancellationToken.IsCancellationRequested ? Task.FromCanceled<RateTable>(cancellationToken) : Task.FromResult(RateTable.Empty);
 }

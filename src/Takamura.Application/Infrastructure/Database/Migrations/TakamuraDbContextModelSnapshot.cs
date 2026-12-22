@@ -16,7 +16,7 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222212433_AddAuditEntries";
+    public override string LastMigrationId => "20261222214038_AddExchangeRates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -419,6 +419,57 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("[Status] <> 'Deleted'");
 
                 b.ToTable("SubCategories");
+            });
+
+        modelBuilder.Entity("Takamura.Application.Features.ExchangeRates.ExchangeRate", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("CreatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date");
+
+                b.Property<DateTime>("LastUpdateAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("LastUpdatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<decimal>("Rate")
+                    .HasPrecision(18, 4)
+                    .HasColumnType("decimal(18,4)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Date")
+                    .IsUnique()
+                    .HasFilter("[Status] <> 'Deleted'");
+
+                b.ToTable("ExchangeRates", t =>
+                    {
+                        t.HasCheckConstraint("CK_ExchangeRates_Rate", "[Rate] > 0");
+                    });
             });
 
         modelBuilder.Entity("Takamura.Application.Features.History.AuditEntry", b =>

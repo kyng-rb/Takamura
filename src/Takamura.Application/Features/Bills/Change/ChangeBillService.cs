@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Balances;
 using Takamura.Application.Features.Budgets;
+using Takamura.Application.Features.ExchangeRates;
 using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Bills.Change;
@@ -24,7 +25,7 @@ public sealed class ChangeBillService(TakamuraDbContext db, BudgetAccess access,
         }
 
         Dictionary<int, string> envelopes = [];
-        decimal rate = 0;
+        RateOn rate = null!;
         var bill = await access.WriteRow<Bill>(input.BillId, BillMessages.Row, input.IfMatch, async bill =>
         {
             var checkedDraft = await Check(bill, draft.Value, cancellationToken);
@@ -40,12 +41,12 @@ public sealed class ChangeBillService(TakamuraDbContext db, BudgetAccess access,
         return bill.IsFailed ? bill.ToResult() : await BillDrafts.Read(db, balances, bill.Value, envelopes, rate, Calendar.ThisMonth(time), cancellationToken);
     }
 
-    private async Task<Result<(Dictionary<int, string> Envelopes, decimal Rate)>> Check(Bill bill, BillDraft draft, CancellationToken cancellationToken)
+    private async Task<Result<(Dictionary<int, string> Envelopes, RateOn Rate)>> Check(Bill bill, BillDraft draft, CancellationToken cancellationToken)
     {
         await db.Entry(bill).Collection(b => b.Lines).LoadAsync(cancellationToken);
         var alreadyOn = bill.Lines.Select(l => l.SubCategoryId).ToHashSet();
         var envelopes = await BillDrafts.Envelopes(db, bill.BudgetId, draft, alreadyOn, cancellationToken);
-        var rate = envelopes.IsFailed ? envelopes.ToResult() : await BillDrafts.Rate(draft, cancellationToken);
+        var rate = envelopes.IsFailed ? envelopes.ToResult() : await BillDrafts.Rate(db, draft, cancellationToken);
         return rate.IsFailed ? rate.ToResult() : (envelopes.Value, rate.Value);
     }
 }
