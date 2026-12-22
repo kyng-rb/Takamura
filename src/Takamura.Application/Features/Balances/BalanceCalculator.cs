@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
-using Takamura.Application.Features.Bills;
 using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Balances;
@@ -43,10 +42,11 @@ public sealed class BalanceCalculator(TakamuraDbContext db)
             .Select(l => new { l.BillId, l.Bill.Date, l.Bill.Currency, l.Position, l.SubCategoryId, l.OriginalAmount })
             .ToListAsync(cancellationToken);
 
+        var rates = await Rates(cancellationToken);
         var ledger = allocations.Aggregate(EnvelopeLedger.Empty, (envelopes, a) => envelopes.WithAssigned(a.SubCategoryId, new(a.Year, a.Month), a.Amount));
         foreach (var bill in lines.GroupBy(l => l.BillId).Select(g => g.OrderBy(l => l.Position).ToList()))
         {
-            var usd = ToUsd(bill[0].Currency, bill.Select(l => l.OriginalAmount).ToList());
+            var usd = rates.ToUsd(bill[0].Currency, bill[0].Date, [.. bill.Select(l => l.OriginalAmount)]);
             if (usd is null)
             {
                 continue;
@@ -59,10 +59,7 @@ public sealed class BalanceCalculator(TakamuraDbContext db)
         return ledger;
     }
 
-    /// <summary>
-    /// A bill's lines in dollars (C4, DEC-022), or null when its rate is missing: such a bill counts 0 (catalog §4.2).
-    /// Rates for córdobas come with exchange rates (UC-007, build order step 8); until then a NIO bill has none.
-    /// </summary>
-    public static IReadOnlyList<decimal>? ToUsd(Currency currency, IReadOnlyList<decimal> originalAmounts) =>
-        currency == Currency.USD ? BillConversion.ToUsd(originalAmounts, 1m) : null;
+    /// <summary>The rates every read of a bill converts with (C4, DEC-022).</summary>
+    public static Task<RateTable> Rates(CancellationToken cancellationToken) =>
+        cancellationToken.IsCancellationRequested ? Task.FromCanceled<RateTable>(cancellationToken) : Task.FromResult(RateTable.Empty);
 }
