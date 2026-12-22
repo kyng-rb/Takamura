@@ -12,6 +12,18 @@ public static class ResultExtensions
     public static IResult ToHttp<T>(this Result<T> result) =>
         result.IsSuccess ? Results.Ok(result.Value) : Problem(result.Errors);
 
+    /// <summary>200 with the value and its version as ETag (C10).</summary>
+    public static IResult ToVersioned<T>(this Result<T> result)
+        where T : IVersioned =>
+        result.IsSuccess ? new WithETag(Results.Ok(result.Value), result.Value.RowVersion) : Problem(result.Errors);
+
+    /// <summary>201 with the value, its ETag and the Location of its GET (NFR-API-03).</summary>
+    public static IResult ToCreated<T>(this Result<T> result, Func<T, string> location)
+        where T : IVersioned =>
+        result.IsSuccess
+            ? new WithETag(Results.Created(location(result.Value), result.Value), result.Value.RowVersion)
+            : Problem(result.Errors);
+
     private static IResult Problem(IReadOnlyList<IError> errors)
     {
         var messages = errors.Select(e => e.Message).ToArray();
@@ -28,4 +40,13 @@ public static class ResultExtensions
         PreconditionFailedError => StatusCodes.Status412PreconditionFailed,
         _ => StatusCodes.Status400BadRequest,
     };
+
+    private sealed class WithETag(IResult inner, string rowVersion) : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            httpContext.Response.Headers.ETag = $"\"{rowVersion}\"";
+            return inner.ExecuteAsync(httpContext);
+        }
+    }
 }

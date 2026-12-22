@@ -7,6 +7,8 @@ public sealed class User : EntityBase
 {
     public const int MaxEmailLength = 254;
 
+    public const int MaxDisplayNameLength = 100;
+
     private User(string externalSubject, string email, string displayName)
     {
         ExternalSubject = externalSubject;
