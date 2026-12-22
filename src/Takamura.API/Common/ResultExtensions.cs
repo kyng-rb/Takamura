@@ -38,6 +38,7 @@ public static class ResultExtensions
         NotFoundError => StatusCodes.Status404NotFound,
         ForbiddenError => StatusCodes.Status403Forbidden,
         PreconditionFailedError => StatusCodes.Status412PreconditionFailed,
+        PreconditionRequiredError => StatusCodes.Status428PreconditionRequired,
         _ => StatusCodes.Status400BadRequest,
     };
 

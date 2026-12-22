@@ -20,6 +20,7 @@ public static class InfrastructureModule
 
         services.AddDbContext<TakamuraDbContext>(options => options.UseSqlServer(connectionString));
         services.AddHealthChecks().AddDbContextCheck<TakamuraDbContext>();
+        services.AddSingleton(TimeProvider.System);
         return services;
     }
 }

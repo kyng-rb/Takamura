@@ -12,3 +12,6 @@ public sealed class ForbiddenError(string message) : Error(message);
 
 /// <summary>The row changed since the caller read it (412, C10).</summary>
 public sealed class PreconditionFailedError(string message) : Error(message);
+
+/// <summary>A write on an existing row came without If-Match (428, C10).</summary>
+public sealed class PreconditionRequiredError(string message) : Error(message);

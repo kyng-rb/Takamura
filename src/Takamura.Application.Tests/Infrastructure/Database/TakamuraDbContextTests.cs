@@ -73,6 +73,22 @@ public sealed class TakamuraDbContextTests(SqlServerFixture sql)
     private static readonly Type[] Global = [typeof(User), typeof(BudgetMember)];
 
     [Fact]
+    public async Task Removing_an_entity_keeps_its_row_marked_deleted_by_whom_removed_it()
+    {
+        var me = await TestUsers.Create(sql);
+        var budget = await TestBudgets.Create(sql, me, "Casa");
+        await using (var db = sql.CreateContext(TestUsers.SignedIn(me)))
+        {
+            db.Budgets.Remove(await db.Budgets.SingleAsync(b => b.Id == budget));
+            await db.SaveChangesAsync();
+        }
+
+        await using var check = sql.CreateContext(new());
+        var row = await check.Budgets.IgnoreQueryFilters().SingleAsync(b => b.Id == budget);
+        Assert.Equal((EntityStatus.Deleted, (int?)me), (row.Status, row.LastUpdatedByUserId));
+    }
+
+    [Fact]
     public void Every_entity_but_the_global_ones_shows_only_the_callers_budgets()
     {
         using var db = sql.CreateContext(new CurrentUser());

@@ -44,6 +44,23 @@ public sealed class BudgetAccess(TakamuraDbContext db, ICurrentUser currentUser)
         return membership.Value.Role == BudgetRole.Owner ? Result.Ok() : Result.Fail(new ForbiddenError("Only the owner can do this"));
     }
 
+    /// <summary>
+    /// A row addressed by its own id (C1): 404 with <paramref name="missing"/> when the caller can't see it,
+    /// then <see cref="CanWrite"/> on its budget. Answers the budget, for the write that follows.
+    /// </summary>
+    public async Task<Result<int>> CanWriteRow<T>(int id, string missing, CancellationToken cancellationToken)
+        where T : class, IBudgetRow
+    {
+        var budgetId = await db.Set<T>().Where(r => r.Id == id).Select(r => (int?)r.BudgetId).SingleOrDefaultAsync(cancellationToken);
+        if (budgetId is null)
+        {
+            return Result.Fail(new NotFoundError(missing));
+        }
+
+        var allowed = await CanWrite(budgetId.Value, cancellationToken);
+        return allowed.IsFailed ? allowed : budgetId.Value;
+    }
+
     private async Task<Result<Membership>> Find(int budgetId, CancellationToken cancellationToken)
     {
         var membership = await db.Budgets.AsNoTracking()

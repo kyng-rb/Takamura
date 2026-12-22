@@ -1,0 +1,69 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using Takamura.Application.Common;
+using Takamura.Application.Features.Allocations;
+using Takamura.Application.Features.Bills;
+using Takamura.Application.Features.Months;
+using Takamura.Application.Features.PoolEntries;
+
+namespace Takamura.Application.Tests;
+
+/// <summary>Arranges money rows straight in the database, so each test starts from the state it describes.</summary>
+public static class TestMoney
+{
+    public static async Task<int> PoolEntry(SqlServerFixture sql, int userId, int budgetId, string date, decimal amount, string description = "Salario")
+    {
+        await using var db = sql.CreateContext(TestUsers.SignedIn(userId));
+        var entry = Application.Features.PoolEntries.PoolEntry.Create(budgetId, Day(date), description, amount);
+        db.PoolEntries.Add(entry);
+        await db.SaveChangesAsync();
+        return entry.Id;
+    }
+
+    public static async Task<int> MonthBudget(SqlServerFixture sql, int userId, int budgetId, int year, int month, decimal amount, bool closed = false)
+    {
+        await using var db = sql.CreateContext(TestUsers.SignedIn(userId));
+        var monthBudget = Application.Features.Months.MonthBudget.Create(budgetId, new YearMonth(year, month), amount);
+        if (closed)
+        {
+            monthBudget.Close(DateTime.UtcNow);
+        }
+
+        db.MonthBudgets.Add(monthBudget);
+        await db.SaveChangesAsync();
+        return monthBudget.Id;
+    }
+
+    public static async Task<int> Allocation(SqlServerFixture sql, int userId, int budgetId, int subCategoryId, int year, int month, decimal amount)
+    {
+        await using var db = sql.CreateContext(TestUsers.SignedIn(userId));
+        var allocation = Application.Features.Allocations.Allocation.Create(budgetId, subCategoryId, new YearMonth(year, month), amount, null);
+        db.Allocations.Add(allocation);
+        await db.SaveChangesAsync();
+        return allocation.Id;
+    }
+
+    public static async Task<int> Bill(
+        SqlServerFixture sql, int userId, int budgetId, string date, params (int SubCategoryId, decimal Amount)[] lines) =>
+        await Bill(sql, userId, budgetId, date, "La Colonia", Currency.USD, lines);
+
+    public static async Task<int> Bill(
+        SqlServerFixture sql, int userId, int budgetId, string date, string merchant, Currency currency, params (int SubCategoryId, decimal Amount)[] lines)
+    {
+        await using var db = sql.CreateContext(TestUsers.SignedIn(userId));
+        var bill = Application.Features.Bills.Bill.Create(
+            budgetId, Day(date), merchant, "Compras", currency, lines.Select(l => new NewBillLine(l.SubCategoryId, l.Amount, null, null)));
+        db.Bills.Add(bill);
+        await db.SaveChangesAsync();
+        return bill.Id;
+    }
+
+    public static async Task Delete<T>(SqlServerFixture sql, int id)
+        where T : EntityBase
+    {
+        await using var db = sql.CreateContext(new());
+        await db.Set<T>().IgnoreQueryFilters().Where(e => e.Id == id).ExecuteUpdateAsync(s => s.SetProperty(e => e.Status, EntityStatus.Deleted));
+    }
+
+    public static DateOnly Day(string date) => DateOnly.Parse(date, CultureInfo.InvariantCulture);
+}

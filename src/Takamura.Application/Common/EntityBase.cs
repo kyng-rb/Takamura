@@ -42,6 +42,12 @@ public abstract class EntityBase
         MarkChanged(now, userId);
     }
 
+    internal void MarkDeleted(DateTime now, int? userId)
+    {
+        Status = EntityStatus.Deleted;
+        MarkChanged(now, userId);
+    }
+
     private void MarkChanged(DateTime now, int? userId)
     {
         LastUpdateAt = now;
