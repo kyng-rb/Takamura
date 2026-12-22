@@ -13,6 +13,25 @@ public sealed class AllocationsEndpointsTests(SqlServerFixture sql) : IDisposabl
     private readonly TakamuraApi _api = new(sql.ConnectionString);
 
     [Fact]
+    public async Task Copies_a_month_into_the_next_one_once()
+    {
+        var me = await TestUsers.Create(sql);
+        var budget = await TestBudgets.Create(sql, me, "Casa");
+        var (_, subs) = await TestCategories.Create(sql, me, budget, "Casa", 1, ("Luz", SubCategoryType.Regular));
+        await TestMoney.Month(sql, me, budget, 2026, 11, (subs[0], 80m));
+        await TestMoney.PoolEntry(sql, me, budget, "2026-12-01", 100m);
+        var client = await _api.CreateClient(sql, me);
+        var uri = new Uri($"/api/budgets/{budget}/copy-allocations", UriKind.Relative);
+        var body = new { fromYear = 2026, fromMonth = 11, toYear = 2026, toMonth = 12, sinkingFunds = "copy" };
+
+        var copied = await (await client.PostAsJsonAsync(uri, body)).Content.ReadFromJsonAsync<JsonElement>();
+        var again = await (await client.PostAsJsonAsync(uri, body)).Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal((80m, 80m), (copied.GetProperty("created")[0].GetProperty("amount").GetDecimal(), copied.GetProperty("monthBudget").GetDecimal()));
+        Assert.Equal("AlreadyAllocated", again.GetProperty("skipped")[0].GetProperty("reason").GetString());
+    }
+
+    [Fact]
     public async Task Assigns_lists_reads_and_deletes_allocations()
     {
         var me = await TestUsers.Create(sql);
