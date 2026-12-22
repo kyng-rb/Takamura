@@ -108,24 +108,21 @@ public sealed class CopyAllocationsService(TakamuraDbContext db, BudgetAccess ac
         var to = request.To;
         var taken = (await db.Allocations.Where(a => a.BudgetId == budgetId && a.Year == to.Year && a.Month == to.Month).Select(a => a.SubCategoryId).ToListAsync(cancellationToken)).ToHashSet();
         var suggestions = request.Funds == FundCopy.Suggested ? await Suggestions(budgetId, to, cancellationToken) : [];
-        var lines = new List<Line>();
-        var skipped = new List<SkippedAllocation>();
-        foreach (var source in sources)
-        {
-            var amount = suggestions.TryGetValue(source.SubCategoryId, out var suggested) ? suggested : source.Amount;
-            SkipReason? reason = source.IsArchived ? SkipReason.Archived : taken.Contains(source.SubCategoryId) ? SkipReason.AlreadyAllocated : amount == 0 ? SkipReason.FundCovered : null;
-            if (reason is { } why)
-            {
-                skipped.Add(new SkippedAllocation(source.SubCategoryId, why));
-            }
-            else
-            {
-                lines.Add(new Line(source.SubCategoryId, amount, source.Description));
-            }
-        }
-
-        return new CopyPlan(lines, skipped);
+        var lines = sources.Select(s => new Line(s.SubCategoryId, suggestions.GetValueOrDefault(s.SubCategoryId, s.Amount), s.Description)).ToList();
+        var reasons = sources.Zip(lines, (source, line) => Skip(source, line, taken)).ToList();
+        return new CopyPlan(
+            [.. lines.Where((_, i) => reasons[i] is null)],
+            [.. lines.Select((line, i) => (line, Reason: reasons[i])).Where(l => l.Reason is not null).Select(l => new SkippedAllocation(l.line.SubCategoryId, l.Reason!.Value))]);
     }
+
+    // Never over what the target already has; a fund with nothing left to save is covered.
+    private static SkipReason? Skip(Source source, Line line, HashSet<int> taken) => source switch
+    {
+        { IsArchived: true } => SkipReason.Archived,
+        _ when taken.Contains(source.SubCategoryId) => SkipReason.AlreadyAllocated,
+        _ when line.Amount == 0 => SkipReason.FundCovered,
+        _ => null,
+    };
 
     // SuggestedContribution(target) of every fund with an active target (catalog §4.5), with the numbers as they are now.
     private async Task<Dictionary<int, decimal>> Suggestions(int budgetId, YearMonth to, CancellationToken cancellationToken)
