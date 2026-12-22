@@ -80,10 +80,8 @@ public sealed class RetrieveBalancesServiceTests(SqlServerFixture sql)
     // February: Luz 5 spent; Comida 10 assigned; Navidad 100 assigned.
     private async Task<Arranged> Data()
     {
-        var (me, budget) = await OwnBudget(sql);
-        var (_, casa) = await TestCategories.Create(sql, me, budget, "Casa", 1, ("Luz", SubCategoryType.Regular), ("Comida", SubCategoryType.Regular), ("Gas", SubCategoryType.Regular), ("Viejo", SubCategoryType.Regular));
-        var (_, ahorro) = await TestCategories.Create(sql, me, budget, "Ahorro", 2, ("Navidad", SubCategoryType.SinkingFund));
-        var (luz, comida, gas, viejo, navidad) = (casa[0], casa[1], casa[2], casa[3], ahorro[0]);
+        var (me, budget, casa, navidad) = await BalanceScenario.Tree(sql);
+        var (luz, comida, gas, viejo) = (casa[0], casa[1], casa[2], casa[3]);
         await TestMoney.PoolEntry(sql, me, budget, "2027-01-02", 1000m);
         await TestMoney.MonthBudget(sql, me, budget, 2027, 1, 360m);
         await TestMoney.MonthBudget(sql, me, budget, 2027, 2, 110m);

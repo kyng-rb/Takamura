@@ -8,6 +8,9 @@ namespace Takamura.Application.Features.Bills;
 
 public sealed record BillLineInput(int? SubCategoryId, decimal? Amount, string? Description, decimal? Quantity);
 
+/// <summary>The body recording (UC-025) and correcting (UC-026) a bill share: correcting replaces the whole bill with it.</summary>
+public sealed record BillBody(DateOnly? Date, string? Merchant, string? Description, string? Currency, IReadOnlyList<BillLineInput>? Lines);
+
 /// <summary>A line as recorded: <see cref="OriginalAmount"/> in the bill's currency, <see cref="Amount"/> in dollars (DEC-022).</summary>
 public sealed record RecordedBillLine(int Position, int SubCategoryId, string SubCategory, string? Description, decimal? Quantity, decimal OriginalAmount, decimal Amount);
 
@@ -31,13 +34,13 @@ internal sealed record BillDraft(DateOnly Date, string Merchant, string Descript
 internal static class BillDrafts
 {
     /// <summary>Every input error together, in body order, lines named by their number (C8).</summary>
-    public static Result<BillDraft> Validate(DateOnly? date, string? merchant, string? description, string? currency, IReadOnlyList<BillLineInput>? lines, DateOnly today)
+    public static Result<BillDraft> Validate(BillBody body, DateOnly today)
     {
-        var day = Calendar.Past(date, today);
-        var name = Text.Required(merchant, "Merchant");
-        var about = Text.Required(description, "Description");
-        var money = BillFields.Currency(currency);
-        var requested = lines ?? [];
+        var day = Calendar.Past(body.Date, today);
+        var name = Text.Required(body.Merchant, "Merchant");
+        var about = Text.Required(body.Description, "Description");
+        var money = BillFields.Currency(body.Currency);
+        var requested = body.Lines ?? [];
         var errors = Result.Merge(day.ToResult(), name.ToResult(), about.ToResult(), money.ToResult()).Errors.Select(e => e.Message).ToList();
         errors.AddRange(requested.Count switch
         {

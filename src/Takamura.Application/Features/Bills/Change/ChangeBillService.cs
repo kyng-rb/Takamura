@@ -7,8 +7,7 @@ using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Bills.Change;
 
-public sealed record ChangeBillInput(
-    int BillId, DateOnly? Date, string? Merchant, string? Description, string? Currency, IReadOnlyList<BillLineInput>? Lines, string? IfMatch);
+public sealed record ChangeBillInput(int BillId, BillBody Body, string? IfMatch);
 
 /// <summary>
 /// UC-026: replaces a bill's header and every line at once (C9), checked as when it was recorded (UC-025).
@@ -18,7 +17,7 @@ public sealed class ChangeBillService(TakamuraDbContext db, BudgetAccess access,
 {
     public async Task<Result<RecordedBill>> Handle(ChangeBillInput input, CancellationToken cancellationToken)
     {
-        var draft = BillDrafts.Validate(input.Date, input.Merchant, input.Description, input.Currency, input.Lines, Calendar.Today(time));
+        var draft = BillDrafts.Validate(input.Body, Calendar.Today(time));
         if (draft.IsFailed)
         {
             return draft.ToResult();

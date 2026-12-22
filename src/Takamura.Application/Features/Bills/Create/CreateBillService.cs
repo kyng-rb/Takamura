@@ -6,7 +6,7 @@ using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Bills.Create;
 
-public sealed record CreateBillInput(int BudgetId, DateOnly? Date, string? Merchant, string? Description, string? Currency, IReadOnlyList<BillLineInput>? Lines);
+public sealed record CreateBillInput(int BudgetId, BillBody Body);
 
 /// <summary>
 /// UC-025: a receipt with its lines, each on its envelope, saved together (C9). Spending on an empty envelope is allowed:
@@ -16,13 +16,8 @@ public sealed class CreateBillService(TakamuraDbContext db, BudgetAccess access,
 {
     public async Task<Result<RecordedBill>> Handle(CreateBillInput input, CancellationToken cancellationToken)
     {
-        var draft = BillDrafts.Validate(input.Date, input.Merchant, input.Description, input.Currency, input.Lines, Calendar.Today(time));
-        if (draft.IsFailed)
-        {
-            return draft.ToResult();
-        }
-
-        var allowed = await access.CanWrite(input.BudgetId, cancellationToken);
+        var draft = BillDrafts.Validate(input.Body, Calendar.Today(time));
+        var allowed = draft.IsFailed ? draft.ToResult() : await access.CanWrite(input.BudgetId, cancellationToken);
         return allowed.IsFailed ? allowed : await Record(input.BudgetId, draft.Value, cancellationToken);
     }
 

@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
+using Takamura.Application.Features.Budgets.Change;
 using Takamura.Application.Features.Budgets.Create;
+using Takamura.Application.Features.Budgets.Delete;
 using Takamura.Application.Features.Budgets.List;
 using Takamura.Application.Features.Budgets.Retrieve;
 
@@ -13,6 +15,8 @@ public static class BudgetsModule
         services.AddScoped<CreateBudgetService>();
         services.AddScoped<ListBudgetsService>();
         services.AddScoped<RetrieveBudgetService>();
+        services.AddScoped<ChangeBudgetService>();
+        services.AddScoped<DeleteBudgetService>();
         return services;
     }
 }

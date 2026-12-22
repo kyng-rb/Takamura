@@ -16,14 +16,11 @@ public sealed class BillsEndpointsTests(SqlServerFixture sql) : IDisposable
     [Fact]
     public async Task Records_a_bill_and_reads_it_in_the_list_the_detail_and_the_merchants()
     {
-        var me = await TestUsers.Create(sql);
-        var budget = await TestBudgets.Create(sql, me, "Casa");
-        var (_, subs) = await TestCategories.Create(sql, me, budget, "Casa", 1, ("Comida", SubCategoryType.Regular));
-        var client = await _api.CreateClient(sql, me);
+        var (_, budget, comida, client) = await Arrange();
 
         var created = await client.PostAsJsonAsync(new Uri($"/api/budgets/{budget}/bills", UriKind.Relative), new
         {
-            date = "2026-12-15", merchant = "La Colonia", description = "Compras", lines = new[] { new { subCategoryId = subs[0], amount = 18.5m, description = "Leche", quantity = 2m } },
+            date = "2026-12-15", merchant = "La Colonia", description = "Compras", lines = new[] { new { subCategoryId = comida, amount = 18.5m, description = "Leche", quantity = 2m } },
         });
         var detail = await client.GetAsync(created.Headers.Location!);
         var list = await client.GetFromJsonAsync<JsonElement>(new Uri($"/api/budgets/{budget}/bills?search=leche", UriKind.Relative));
@@ -42,13 +39,10 @@ public sealed class BillsEndpointsTests(SqlServerFixture sql) : IDisposable
     [Fact]
     public async Task Corrects_a_bill_with_its_version_and_deletes_it()
     {
-        var me = await TestUsers.Create(sql);
-        var budget = await TestBudgets.Create(sql, me, "Casa");
-        var (_, subs) = await TestCategories.Create(sql, me, budget, "Casa", 1, ("Comida", SubCategoryType.Regular));
-        var bill = await TestMoney.Bill(sql, me, budget, "2026-12-15", (subs[0], 10m));
-        var client = await _api.CreateClient(sql, me);
+        var (me, budget, comida, client) = await Arrange();
+        var bill = await TestMoney.Bill(sql, me, budget, "2026-12-15", (comida, 10m));
         var uri = new Uri($"/api/bills/{bill}", UriKind.Relative);
-        var body = new { date = "2026-12-16", merchant = "Pali", description = "Compras", lines = new[] { new { subCategoryId = subs[0], amount = 4m } } };
+        var body = new { date = "2026-12-16", merchant = "Pali", description = "Compras", lines = new[] { new { subCategoryId = comida, amount = 4m } } };
 
         var missing = await client.PutAsJsonAsync(uri, body);
         var changed = await client.Send(HttpMethod.Put, uri, $"\"{await TestMoney.Version<Bill>(sql, bill)}\"", body);
@@ -59,9 +53,16 @@ public sealed class BillsEndpointsTests(SqlServerFixture sql) : IDisposable
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
         Assert.Equal(4m, (await changed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("total").GetDecimal());
         await ProblemAssert.Is(stale, HttpStatusCode.PreconditionFailed, "Bill was changed by someone else");
-        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(uri)).StatusCode);
+        await ProblemAssert.Gone(deleted, client, uri);
     }
 
     public void Dispose() => _api.Dispose();
+
+    private async Task<(int Me, int Budget, int Comida, HttpClient Client)> Arrange()
+    {
+        var me = await TestUsers.Create(sql);
+        var budget = await TestBudgets.Create(sql, me, "Casa");
+        var (_, subs) = await TestCategories.Create(sql, me, budget, "Casa", 1, ("Comida", SubCategoryType.Regular));
+        return (me, budget, subs[0], await _api.CreateClient(sql, me));
+    }
 }

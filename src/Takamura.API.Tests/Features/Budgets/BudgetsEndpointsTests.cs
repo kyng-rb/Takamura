@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Takamura.Application.Features.Budgets;
 using Takamura.Application.Tests;
 
 namespace Takamura.API.Tests.Features.Budgets;
@@ -80,6 +81,24 @@ public sealed class BudgetsEndpointsTests(SqlServerFixture sql) : IDisposable
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("Budget does not exist", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public async Task The_owner_renames_archives_and_then_deletes_a_budget()
+    {
+        var me = await TestUsers.Create(sql);
+        var budget = await TestBudgets.Create(sql, me, "Casa");
+        var client = await SignedIn(me);
+        var uri = new Uri($"/api/budgets/{budget}", UriKind.Relative);
+
+        var early = await client.Send(HttpMethod.Delete, uri, $"\"{await TestMoney.Version<Budget>(sql, budget)}\"");
+        var archived = await client.Send(HttpMethod.Patch, uri, $"\"{await TestMoney.Version<Budget>(sql, budget)}\"", new { title = "Casa vieja", archived = true });
+        var deleted = await client.Send(HttpMethod.Delete, uri, archived.Headers.ETag!.Tag);
+
+        await ProblemAssert.Is(early, HttpStatusCode.BadRequest, "Archive the budget before deleting it");
+        var body = await archived.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(("Casa vieja", true), (body.GetProperty("title").GetString(), body.GetProperty("archived").GetBoolean()));
+        await ProblemAssert.Gone(deleted, client, uri);
     }
 
     public void Dispose() => _api.Dispose();

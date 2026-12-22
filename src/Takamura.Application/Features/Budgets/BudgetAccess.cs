@@ -110,6 +110,31 @@ public sealed class BudgetAccess(TakamuraDbContext db, ICurrentUser currentUser)
         return row;
     }
 
+    /// <summary>
+    /// UC-015: the budget itself, by its owner, with the version read (C10). An archived budget may still be renamed,
+    /// unarchived or deleted (C12), so this does not check archiving.
+    /// </summary>
+    public async Task<Result<Budget>> ManageBudget(int budgetId, string? ifMatch, Func<Budget, Result> change, CancellationToken cancellationToken)
+    {
+        var allowed = await CanManage(budgetId, cancellationToken);
+        if (allowed.IsFailed)
+        {
+            return allowed;
+        }
+
+        await using var transaction = await db.BeginBudgetWrite(budgetId, cancellationToken);
+        var budget = await db.Budgets.SingleAsync(b => b.Id == budgetId, cancellationToken);
+        var changed = RowVersions.Check(budget.RowVersion, ifMatch, "Budget was changed by someone else").Bind(() => change(budget));
+        if (changed.IsFailed)
+        {
+            return changed;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return budget;
+    }
+
     private async Task<Result<Membership>> Find(int budgetId, CancellationToken cancellationToken)
     {
         var membership = await db.Budgets.AsNoTracking()

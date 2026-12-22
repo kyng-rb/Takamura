@@ -36,17 +36,18 @@ public sealed class ChangeCategoryService(TakamuraDbContext db, BudgetAccess acc
 
         if (input.SortOrder is { } position)
         {
-            var siblings = await CategoryRules.Siblings(db, category, cancellationToken);
-            SortOrders.Place(siblings, category, position, (c, order) => c.Order(order));
+            SortOrders.Place(await CategoryRules.Siblings(db, category, cancellationToken), category, position, (c, order) => c.Order(order));
         }
 
-        return input.Archived switch
-        {
-            true => await Archive(category, cancellationToken),
-            false => Unarchive(category),
-            null => Result.Ok(),
-        };
+        return await Mark(category, input.Archived, cancellationToken);
     }
+
+    private async Task<Result> Mark(Category category, bool? archived, CancellationToken cancellationToken) => archived switch
+    {
+        true => await Archive(category, cancellationToken),
+        false => Unarchive(category),
+        null => Result.Ok(),
+    };
 
     private async Task<Result> Rename(Category category, string? description, CancellationToken cancellationToken)
     {

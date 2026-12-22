@@ -38,39 +38,45 @@ public sealed class ChangeSubCategoryService(TakamuraDbContext db, BudgetAccess 
             return named;
         }
 
-        if (type is { } newType)
-        {
-            subCategory.Classify(newType);
-        }
-
-        return input.Archived switch
-        {
-            true when !subCategory.IsArchived => await Archive(subCategory, budgetId, cancellationToken),
-            false => Unarchive(subCategory),
-            _ => Result.Ok(),
-        };
+        subCategory.Classify(type ?? subCategory.Type);
+        return await Mark(subCategory, budgetId, input.Archived, cancellationToken);
     }
+
+    private async Task<Result> Mark(SubCategory subCategory, int budgetId, bool? archived, CancellationToken cancellationToken) => archived switch
+    {
+        true when !subCategory.IsArchived => await Archive(subCategory, budgetId, cancellationToken),
+        false => Unarchive(subCategory),
+        _ => Result.Ok(),
+    };
 
     // A move closes the gap it leaves and lands last in its new category unless a position was sent (A5, A6).
     private async Task<Result> Place(SubCategory subCategory, int budgetId, ChangeSubCategoryInput input, CancellationToken cancellationToken)
     {
         var target = input.CategoryId ?? subCategory.CategoryId;
-        if (target != subCategory.CategoryId)
+        if (target == subCategory.CategoryId)
         {
-            if (!await db.Categories.AnyAsync(c => c.Id == target && c.BudgetId == budgetId, cancellationToken))
-            {
-                return Result.Fail("Category does not exist");
-            }
-
-            SortOrders.Remove(await CategoryRules.Siblings(db, subCategory.CategoryId, cancellationToken), subCategory, (s, order) => s.Order(order));
-            subCategory.MoveTo(target);
+            return input.SortOrder is null ? Result.Ok() : await Reorder(subCategory, input.SortOrder, cancellationToken);
         }
 
-        if (input.SortOrder is not null || input.CategoryId is not null)
+        var moved = await Move(subCategory, budgetId, target, cancellationToken);
+        return moved.IsSuccess ? await Reorder(subCategory, input.SortOrder, cancellationToken) : moved;
+    }
+
+    private async Task<Result> Reorder(SubCategory subCategory, int? position, CancellationToken cancellationToken)
+    {
+        SortOrders.Place(await CategoryRules.Siblings(db, subCategory.CategoryId, cancellationToken), subCategory, position, (s, order) => s.Order(order));
+        return Result.Ok();
+    }
+
+    private async Task<Result> Move(SubCategory subCategory, int budgetId, int target, CancellationToken cancellationToken)
+    {
+        if (!await db.Categories.AnyAsync(c => c.Id == target && c.BudgetId == budgetId, cancellationToken))
         {
-            SortOrders.Place(await CategoryRules.Siblings(db, target, cancellationToken), subCategory, input.SortOrder, (s, order) => s.Order(order));
+            return Result.Fail("Category does not exist");
         }
 
+        SortOrders.Remove(await CategoryRules.Siblings(db, subCategory.CategoryId, cancellationToken), subCategory, (s, order) => s.Order(order));
+        subCategory.MoveTo(target);
         return Result.Ok();
     }
 

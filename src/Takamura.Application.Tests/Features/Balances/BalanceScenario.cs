@@ -12,12 +12,19 @@ namespace Takamura.Application.Tests.Features.Balances;
 /// </summary>
 internal sealed record BalanceScenario(int Me, int Budget, int Luz, int Comida, int Gas, int Navidad)
 {
-    public static async Task<BalanceScenario> Arrange(SqlServerFixture sql)
+    /// <summary>Casa (Luz, Comida, Gas, Viejo) and Ahorro (Navidad, a sinking fund) in a budget of its own.</summary>
+    public static async Task<(int Me, int Budget, int[] Casa, int Navidad)> Tree(SqlServerFixture sql)
     {
         var (me, budget) = await OwnBudget(sql);
         var (_, casa) = await TestCategories.Create(sql, me, budget, "Casa", 1, ("Luz", SubCategoryType.Regular), ("Comida", SubCategoryType.Regular), ("Gas", SubCategoryType.Regular), ("Viejo", SubCategoryType.Regular));
         var (_, ahorro) = await TestCategories.Create(sql, me, budget, "Ahorro", 2, ("Navidad", SubCategoryType.SinkingFund));
-        var data = new BalanceScenario(me, budget, casa[0], casa[1], casa[2], ahorro[0]);
+        return (me, budget, casa, ahorro[0]);
+    }
+
+    public static async Task<BalanceScenario> Arrange(SqlServerFixture sql)
+    {
+        var (me, budget, casa, navidad) = await Tree(sql);
+        var data = new BalanceScenario(me, budget, casa[0], casa[1], casa[2], navidad);
         await TestMoney.PoolEntry(sql, me, budget, "2026-12-01", 1000m);
         await TestMoney.PoolEntry(sql, me, budget, "2027-02-01", -100m, "Retiro");
         await TestMoney.MonthBudget(sql, me, budget, 2026, 12, 100m);

@@ -19,7 +19,7 @@ public sealed class ChangeBillServiceTests(SqlServerFixture sql)
     public async Task Replaces_the_whole_bill_and_its_lines()
     {
         var plan = await Plan();
-        var bill = (await Change(plan, Input(plan, Line(plan.Luz, 7m, "Foco")) with { Date = new DateOnly(2027, 3, 1), Merchant = " Pali " })).Value;
+        var bill = (await Change(plan, Input(plan, Line(plan.Luz, 7m, "Foco")) with { Body = new(new DateOnly(2027, 3, 1), " Pali ", "Compras", null, [Line(plan.Luz, 7m, "Foco")]) })).Value;
         var read = (await Run(sql, plan.Me, (db, _, _) => new RetrieveBillService(db).Handle(new RetrieveBillInput(plan.Bill), CancellationToken.None))).Value;
 
         Assert.Equal((plan.Bill, new DateOnly(2027, 3, 1), "Pali", 7m), (bill.Id, bill.Date, bill.Merchant, bill.Total));
@@ -49,7 +49,7 @@ public sealed class ChangeBillServiceTests(SqlServerFixture sql)
         var plan = await Plan();
 
         Assert.Equal("A bill needs at least 1 line", Assert.Single((await Change(plan, Input(plan))).Errors).Message);
-        Assert.Equal("Exchange rate on or before 2027-02-10 does not exist", Assert.Single((await Change(plan, Input(plan, Line(plan.Luz, 1m)) with { Currency = "NIO" })).Errors).Message);
+        Assert.Equal("Exchange rate on or before 2027-02-10 does not exist", Assert.Single((await Change(plan, Input(plan, Line(plan.Luz, 1m)) with { Body = new(new DateOnly(2027, 2, 10), "La Colonia", "Compras", "NIO", [Line(plan.Luz, 1m)]) })).Errors).Message);
         Assert.Equal("SubCategory does not exist on line 1", Assert.Single((await Change(plan, Input(plan, Line(int.MaxValue, 1m)))).Errors).Message);
     }
 
@@ -106,7 +106,7 @@ public sealed class ChangeBillServiceTests(SqlServerFixture sql)
     private static BillLineInput Line(int subCategoryId, decimal amount, string? description = null) => new(subCategoryId, amount, description, null);
 
     private static ChangeBillInput Input(Planned plan, params BillLineInput[] lines) =>
-        new(plan.Bill, new DateOnly(2027, 2, 10), "La Colonia", "Compras", null, lines, plan.Version);
+        new(plan.Bill, new BillBody(new DateOnly(2027, 2, 10), "La Colonia", "Compras", null, lines), plan.Version);
 
     private Task<Result<RecordedBill>> Change(Planned plan, ChangeBillInput input) =>
         Run(sql, plan.Me, (db, access, balances) => new ChangeBillService(db, access, balances, Today).Handle(input, CancellationToken.None));

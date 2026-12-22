@@ -27,11 +27,8 @@ public sealed class ChangeCategoryServiceTests(SqlServerFixture sql)
     public async Task Archives_every_subcategory_or_none_naming_each_one_that_cannot()
     {
         var tree = await Tree();
-        await TestMoney.PoolEntry(sql, tree.Me, tree.Budget, "2027-01-02", 500m);
-        await TestMoney.MonthBudget(sql, tree.Me, tree.Budget, 2027, 3, 25m);
-        await TestMoney.MonthBudget(sql, tree.Me, tree.Budget, 2027, 4, 10m);
-        await TestMoney.Allocation(sql, tree.Me, tree.Budget, tree.Luz, 2027, 3, 25m);
-        await TestMoney.Allocation(sql, tree.Me, tree.Budget, tree.Agua, 2027, 4, 10m);
+        await TestMoney.Month(sql, tree.Me, tree.Budget, 2027, 3, (tree.Luz, 25m));
+        await TestMoney.Month(sql, tree.Me, tree.Budget, 2027, 4, (tree.Agua, 10m));
 
         var refused = await Change(tree, new(tree.Casa, null, null, true, await Version(tree.Casa)));
         var auto = await Change(tree, new(tree.Auto, null, null, true, await Version(tree.Auto)));

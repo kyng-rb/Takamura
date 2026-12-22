@@ -58,28 +58,24 @@ public sealed class DeleteCategoriesServiceTests(SqlServerFixture sql)
         Assert.Equal("Category was changed by someone else", Assert.Single(stale.Errors).Message);
     }
 
-    private sealed record Arranged(int Me, int Budget, int Casa, int Auto, int Luz, int Agua, int Gas);
-
     // Casa (Luz, Agua, Gas), Auto (Gasolina), Ahorro (Navidad).
-    private async Task<Arranged> Tree()
+    private async Task<CategoryTree> Tree()
     {
-        var (me, budget) = await OwnBudget(sql);
-        var (casa, subs) = await TestCategories.Create(sql, me, budget, "Casa", 1, ("Luz", SubCategoryType.Regular), ("Agua", SubCategoryType.Regular), ("Gas", SubCategoryType.Regular));
-        var (auto, _) = await TestCategories.Create(sql, me, budget, "Auto", 2, ("Gasolina", SubCategoryType.Regular));
-        await TestCategories.Create(sql, me, budget, "Ahorro", 3, ("Navidad", SubCategoryType.SinkingFund));
-        return new Arranged(me, budget, casa, auto, subs[0], subs[1], subs[2]);
+        var tree = await CategoryTree.Arrange(sql);
+        await TestCategories.Create(sql, tree.Me, tree.Budget, "Ahorro", 3, ("Navidad", SubCategoryType.SinkingFund));
+        return tree;
     }
 
-    private async Task<IReadOnlyList<CategoryNode>> Read(Arranged tree) =>
+    private async Task<IReadOnlyList<CategoryNode>> Read(CategoryTree tree) =>
         (await Run(sql, tree.Me, (db, access, _) => new RetrieveCategoryTreeService(db, access).Handle(new RetrieveCategoryTreeInput(tree.Budget, true, null), CancellationToken.None))).Value;
 
-    private async Task<Result> Delete(Arranged tree, int categoryId)
+    private async Task<Result> Delete(CategoryTree tree, int categoryId)
     {
         var version = await TestMoney.Version<Category>(sql, categoryId);
         return await Run(sql, tree.Me, (db, access, _) => new DeleteCategoryService(db, access).Handle(new DeleteCategoryInput(categoryId, version), CancellationToken.None));
     }
 
-    private async Task<Result> DeleteSub(Arranged tree, int subCategoryId)
+    private async Task<Result> DeleteSub(CategoryTree tree, int subCategoryId)
     {
         var version = await TestMoney.Version<SubCategory>(sql, subCategoryId);
         return await Run(sql, tree.Me, (db, access, _) => new DeleteSubCategoryService(db, access).Handle(new DeleteSubCategoryInput(subCategoryId, version), CancellationToken.None));

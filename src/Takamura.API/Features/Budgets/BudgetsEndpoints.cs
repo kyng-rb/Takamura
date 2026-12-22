@@ -1,4 +1,6 @@
+using Takamura.API.Features.Budgets.Change;
 using Takamura.API.Features.Budgets.Create;
+using Takamura.API.Features.Budgets.Delete;
 using Takamura.API.Features.Budgets.List;
 using Takamura.API.Features.Budgets.Retrieve;
 
@@ -13,6 +15,8 @@ public static class BudgetsEndpoints
         CreateBudgetEndpoint.Map(budgets);
         ListBudgetsEndpoint.Map(budgets);
         RetrieveBudgetEndpoint.Map(budgets);
+        ChangeBudgetEndpoint.Map(budgets);
+        DeleteBudgetEndpoint.Map(budgets);
         return api;
     }
 }

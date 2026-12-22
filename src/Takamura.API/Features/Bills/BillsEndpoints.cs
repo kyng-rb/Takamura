@@ -10,16 +10,14 @@ using Takamura.Application.Features.Bills.Retrieve;
 
 namespace Takamura.API.Features.Bills;
 
-public sealed record CreateBillRequest(DateOnly? Date, string? Merchant, string? Description, string? Currency, IReadOnlyList<BillLineInput>? Lines);
-
 /// <summary>UC-025, UC-029: bills and merchants under their budget, one bill by its id (DEC-019).</summary>
 public static class BillsEndpoints
 {
     public static IEndpointRouteBuilder MapBills(this IEndpointRouteBuilder api)
     {
         var budgetBills = api.MapGroup("budgets/{budgetId:int}/bills").WithTags("Bills");
-        budgetBills.MapPost(string.Empty, async (int budgetId, CreateBillRequest request, CreateBillService service, CancellationToken cancellationToken) =>
-                (await service.Handle(new CreateBillInput(budgetId, request.Date, request.Merchant, request.Description, request.Currency, request.Lines), cancellationToken))
+        budgetBills.MapPost(string.Empty, async (int budgetId, BillBody body, CreateBillService service, CancellationToken cancellationToken) =>
+                (await service.Handle(new CreateBillInput(budgetId, body), cancellationToken))
                     .ToCreated(bill => $"/api/bills/{bill.Id}"))
             .WithName("CreateBill")
             .WithSummary("Record a bill with its lines, each on its envelope")
@@ -43,8 +41,8 @@ public static class BillsEndpoints
             .ProducesBudgetProblems();
 
         var bills = api.MapGroup("bills").WithTags("Bills");
-        bills.MapPut("{billId:int}", async (int billId, CreateBillRequest request, [FromHeader(Name = EndpointConventions.IfMatch)] string? ifMatch, ChangeBillService service, CancellationToken cancellationToken) =>
-                (await service.Handle(new ChangeBillInput(billId, request.Date, request.Merchant, request.Description, request.Currency, request.Lines, ifMatch), cancellationToken)).ToVersioned())
+        bills.MapPut("{billId:int}", async (int billId, BillBody body, [FromHeader(Name = EndpointConventions.IfMatch)] string? ifMatch, ChangeBillService service, CancellationToken cancellationToken) =>
+                (await service.Handle(new ChangeBillInput(billId, body, ifMatch), cancellationToken)).ToVersioned())
             .WithName("ChangeBill")
             .WithSummary("Replace a bill and all its lines, or record a refund by lowering them")
             .Produces<RecordedBill>()

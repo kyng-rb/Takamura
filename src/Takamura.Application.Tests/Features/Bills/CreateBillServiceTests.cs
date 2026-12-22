@@ -36,8 +36,8 @@ public sealed class CreateBillServiceTests(SqlServerFixture sql)
         var plan = await Plan();
 
         var result = await Create(plan, new CreateBillInput(
-            plan.Budget, null, " ", new string('a', 101), "EUR",
-            [new(null, 1m, null, null), new(plan.Luz, 0m, new string('b', 101), 0m), new(plan.Luz, 1.001m, null, 1.0001m)]));
+            plan.Budget,
+            new BillBody(null, " ", new string('a', 101), "EUR", [new(null, 1m, null, null), new(plan.Luz, 0m, new string('b', 101), 0m), new(plan.Luz, 1.001m, null, 1.0001m)])));
 
         Assert.Equal(
             [
@@ -75,7 +75,7 @@ public sealed class CreateBillServiceTests(SqlServerFixture sql)
     {
         var plan = await Plan();
 
-        var result = await Create(plan, new CreateBillInput(plan.Budget, new DateOnly(2027, 1, 15), "Pali", "Compras", "nio", [new(plan.Comida, 100m, null, null)]));
+        var result = await Create(plan, new CreateBillInput(plan.Budget, new BillBody(new DateOnly(2027, 1, 15), "Pali", "Compras", "nio", [new(plan.Comida, 100m, null, null)])));
 
         Assert.Equal("Exchange rate on or before 2027-01-15 does not exist", Assert.Single(result.Errors).Message);
     }
@@ -114,7 +114,7 @@ public sealed class CreateBillServiceTests(SqlServerFixture sql)
         new(subCategoryId, amount, description, quantity);
 
     private Task<Result<RecordedBill>> Create(Planned plan, params BillLineInput[] lines) =>
-        Create(plan, new CreateBillInput(plan.Budget, new DateOnly(2027, 2, 10), " La Colonia ", "Compras", null, lines));
+        Create(plan, new CreateBillInput(plan.Budget, new BillBody(new DateOnly(2027, 2, 10), " La Colonia ", "Compras", null, lines)));
 
     private Task<Result<RecordedBill>> Create(Planned plan, CreateBillInput input) =>
         Run(sql, plan.Me, (db, access, balances) => new CreateBillService(db, access, balances, Today).Handle(input, CancellationToken.None));

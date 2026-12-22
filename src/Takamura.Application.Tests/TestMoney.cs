@@ -34,6 +34,18 @@ public static class TestMoney
         return monthBudget.Id;
     }
 
+    /// <summary>A month budget that is exactly its allocations, funded by a pool entry of the same amount on its first day.</summary>
+    public static async Task Month(SqlServerFixture sql, int userId, int budgetId, int year, int month, params (int SubCategoryId, decimal Amount)[] allocations)
+    {
+        var total = allocations.Sum(a => a.Amount);
+        await PoolEntry(sql, userId, budgetId, $"{year:D4}-{month:D2}-01", total);
+        await MonthBudget(sql, userId, budgetId, year, month, total);
+        foreach (var (subCategoryId, amount) in allocations)
+        {
+            await Allocation(sql, userId, budgetId, subCategoryId, year, month, amount);
+        }
+    }
+
     public static async Task<int> Allocation(SqlServerFixture sql, int userId, int budgetId, int subCategoryId, int year, int month, decimal amount)
     {
         await using var db = sql.CreateContext(TestUsers.SignedIn(userId));

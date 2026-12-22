@@ -44,21 +44,33 @@ public sealed class RetrieveYearToDateService(TakamuraDbContext db, BudgetAccess
     private static Result<YearMonth> Through(RetrieveYearToDateInput input, YearMonth now)
     {
         var year = input.Year ?? now.Year;
-        var errors = new List<string>();
+        var month = input.ThroughMonth ?? (year == now.Year ? now.Month : 12);
+        string[] errors = [.. YearErrors(year, now), .. MonthErrors(year, month, now)];
+        return errors.Length > 0 ? Result.Fail(errors) : new YearMonth(year, month);
+    }
+
+    private static IEnumerable<string> YearErrors(int year, YearMonth now)
+    {
         if (!YearMonth.IsYear(year))
         {
-            errors.Add($"Year must be between {YearMonth.FirstYear} and {YearMonth.LastYear}");
+            yield return $"Year must be between {YearMonth.FirstYear} and {YearMonth.LastYear}";
         }
         else if (year > now.Year)
         {
-            errors.Add("Year must not be in the future");
+            yield return "Year must not be in the future";
         }
+    }
 
-        var month = input.ThroughMonth ?? (year == now.Year ? now.Month : 12);
-        errors.AddRange(Math.Clamp(month, 1, 12) != month ? ["Through month must be between 1 and 12"]
-            : year == now.Year && month > now.Month ? ["Through month must not be in the future"]
-            : []);
-        return errors.Count > 0 ? Result.Fail(errors) : new YearMonth(year, month);
+    private static IEnumerable<string> MonthErrors(int year, int month, YearMonth now)
+    {
+        if (Math.Clamp(month, 1, 12) != month)
+        {
+            yield return "Through month must be between 1 and 12";
+        }
+        else if (year == now.Year && month > now.Month)
+        {
+            yield return "Through month must not be in the future";
+        }
     }
 
     private async Task<YearToDateReport> Read(int budgetId, YearMonth through, CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using FluentResults;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Users;
 
@@ -23,6 +24,16 @@ public sealed class Budget : EntityBase
     public bool IsArchived { get; private set; }
 
     public ICollection<BudgetMember> Members { get; private set; } = [];
+
+    public void Rename(string title) => Title = title;
+
+    /// <summary>C12: every write but the owner's rename, unarchive and delete is refused while archived.</summary>
+    public void Archive() => IsArchived = true;
+
+    public void Unarchive() => IsArchived = false;
+
+    /// <summary>UC-015: deleting takes two deliberate steps, so only an archived budget can be deleted.</summary>
+    public Result EnsureArchived() => IsArchived ? Result.Ok() : Result.Fail("Archive the budget before deleting it");
 
     /// <summary>A new budget and its owner's membership, saved together (C9).</summary>
     public static Budget Create(string title, int ownerUserId)
