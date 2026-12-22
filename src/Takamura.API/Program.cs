@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Scalar.AspNetCore;
 using Takamura.API.Common;
 using Takamura.API.Features.Allocations;
+using Takamura.API.Features.Balances;
 using Takamura.API.Features.Bills;
 using Takamura.API.Features.Budgets;
 using Takamura.API.Features.Categories;
@@ -68,5 +69,6 @@ api.MapPoolEntries();
 api.MapMonths();
 api.MapAllocations();
 api.MapBills();
+api.MapBalances();
 
 app.Run();
