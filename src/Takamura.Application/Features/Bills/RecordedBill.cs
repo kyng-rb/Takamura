@@ -32,6 +32,9 @@ public sealed record RecordedBill(
 /// <summary>A bill's body once checked (UC-025 steps 1–2), ready to record or to replace a bill with (UC-026).</summary>
 internal sealed record BillDraft(DateOnly Date, string Merchant, string Description, Currency Currency, IReadOnlyList<NewBillLine> Lines);
 
+/// <summary>What a bill says apart from its date, once checked: a schedule repeats it (UC-030).</summary>
+internal sealed record BillContent(string Merchant, string Description, Currency Currency, IReadOnlyList<NewBillLine> Lines);
+
 /// <summary>The checks and the answer recording and correcting a bill share.</summary>
 internal static class BillDrafts
 {
@@ -39,20 +42,28 @@ internal static class BillDrafts
     public static Result<BillDraft> Validate(BillBody body, DateOnly today)
     {
         var day = Calendar.Past(body.Date, today);
-        var name = Text.Required(body.Merchant, "Merchant");
-        var about = Text.Required(body.Description, "Description");
-        var money = BillFields.Currency(body.Currency);
-        var requested = body.Lines ?? [];
-        var errors = Result.Merge(day.ToResult(), name.ToResult(), about.ToResult(), money.ToResult()).Errors.Select(e => e.Message).ToList();
+        var content = Content(body.Merchant, body.Description, body.Currency, body.Lines);
+        var valid = Result.Merge(day.ToResult(), content.ToResult());
+        return valid.IsFailed
+            ? valid
+            : new BillDraft(day.Value, content.Value.Merchant, content.Value.Description, content.Value.Currency, content.Value.Lines);
+    }
+
+    /// <summary>Merchant, description, currency and 1 to 100 lines: every error together, lines named by their number (C8).</summary>
+    public static Result<BillContent> Content(string? merchant, string? description, string? currency, IReadOnlyList<BillLineInput>? lines)
+    {
+        var name = Text.Required(merchant, "Merchant");
+        var about = Text.Required(description, "Description");
+        var money = BillFields.Currency(currency);
+        var requested = lines ?? [];
+        var errors = Result.Merge(name.ToResult(), about.ToResult(), money.ToResult()).Errors.Select(e => e.Message).ToList();
         errors.AddRange(requested.Count switch
         {
             0 => ["A bill needs at least 1 line"],
             > Bill.MaxLines => [$"A bill can have at most {Bill.MaxLines} lines"],
             _ => requested.SelectMany((line, index) => Errors(line, $" on line {index + 1}")),
         });
-        return errors.Count > 0
-            ? Result.Fail(errors)
-            : new BillDraft(day.Value, name.Value, about.Value, money.Value, [.. requested.Select(ToLine)]);
+        return errors.Count > 0 ? Result.Fail(errors) : new BillContent(name.Value, about.Value, money.Value, [.. requested.Select(ToLine)]);
     }
 
     /// <summary>
@@ -60,12 +71,12 @@ internal static class BillDrafts
     /// <paramref name="alreadyOn"/>: a correction may keep a line on an envelope archived since. Answers each envelope's name.
     /// </summary>
     public static async Task<Result<Dictionary<int, string>>> Envelopes(
-        TakamuraDbContext db, int budgetId, BillDraft draft, IReadOnlySet<int> alreadyOn, CancellationToken cancellationToken)
+        TakamuraDbContext db, int budgetId, IReadOnlyList<NewBillLine> lines, IReadOnlySet<int> alreadyOn, CancellationToken cancellationToken)
     {
-        var ids = draft.Lines.Select(l => l.SubCategoryId).Distinct().ToList();
+        var ids = lines.Select(l => l.SubCategoryId).Distinct().ToList();
         var envelopes = await db.SubCategories.Where(s => ids.Contains(s.Id) && s.Category.BudgetId == budgetId)
             .ToDictionaryAsync(s => s.Id, s => (s.Description, s.IsArchived), cancellationToken);
-        var errors = draft.Lines.Select((line, index) => envelopes.TryGetValue(line.SubCategoryId, out var envelope)
+        var errors = lines.Select((line, index) => envelopes.TryGetValue(line.SubCategoryId, out var envelope)
                 ? envelope.IsArchived && !alreadyOn.Contains(line.SubCategoryId) ? $"SubCategory {envelope.Description} is archived on line {index + 1}" : null
                 : $"SubCategory does not exist on line {index + 1}")
             .OfType<string>().ToList();

@@ -10,6 +10,7 @@ using Takamura.Application.Features.History;
 using Takamura.Application.Features.Invitations;
 using Takamura.Application.Features.Months;
 using Takamura.Application.Features.PoolEntries;
+using Takamura.Application.Features.ScheduledBills;
 using Takamura.Application.Features.SinkingFunds;
 using Takamura.Application.Features.Users;
 
@@ -58,6 +59,10 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
 
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
 
+    public DbSet<ScheduledBill> ScheduledBills => Set<ScheduledBill>();
+
+    public DbSet<ScheduledBillLine> ScheduledBillLines => Set<ScheduledBillLine>();
+
     private int? CurrentUserId => currentUser.SignedInId;
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -88,11 +93,14 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
         modelBuilder.Entity<Bill>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
         modelBuilder.Entity<SinkingFundTarget>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
         modelBuilder.Entity<BudgetInvitation>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
+        modelBuilder.Entity<ScheduledBill>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
         modelBuilder.Entity<AuditEntry>().HasQueryFilter(MembershipFilter, e => e.BudgetId == null || e.Budget!.Members.Any(m => m.UserId == CurrentUserId));
 
         // A line is part of its bill: it goes when the bill goes, and only the bill's members see it.
         modelBuilder.Entity<BillLine>().HasQueryFilter(SoftDeleteFilter, l => l.Bill.Status != EntityStatus.Deleted);
         modelBuilder.Entity<BillLine>().HasQueryFilter(MembershipFilter, l => l.Bill.Budget.Members.Any(m => m.UserId == CurrentUserId));
+        modelBuilder.Entity<ScheduledBillLine>().HasQueryFilter(SoftDeleteFilter, l => l.ScheduledBill.Status != EntityStatus.Deleted);
+        modelBuilder.Entity<ScheduledBillLine>().HasQueryFilter(MembershipFilter, l => l.ScheduledBill.Budget.Members.Any(m => m.UserId == CurrentUserId));
     }
 
     /// <summary>
@@ -102,7 +110,7 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
-        AuditTrail.TouchBillsOfChangedLines(ChangeTracker);
+        AuditTrail.TouchHeadersOfChangedLines(ChangeTracker);
         Stamp(now);
         var trail = AuditTrail.Capture(ChangeTracker);
         if (trail.IsEmpty)

@@ -42,6 +42,9 @@ public sealed class TakamuraApi(
             [Bearer + "ValidIssuer"] = TestTokens.Issuer,
             [Bearer + "ValidAudiences:0"] = TestTokens.Audience,
             ["Auth:SubjectClaim"] = "sub",
+
+            // UC-030: the tests run schedules themselves; a background run would touch other tests' schedules.
+            ["ScheduledBills:Enabled"] = "false",
         };
         change?.Invoke(settings);
 

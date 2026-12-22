@@ -12,6 +12,7 @@ using Takamura.API.Features.Invitations;
 using Takamura.API.Features.Members;
 using Takamura.API.Features.Months;
 using Takamura.API.Features.PoolEntries;
+using Takamura.API.Features.ScheduledBills;
 using Takamura.API.Features.SinkingFunds;
 using Takamura.API.Features.Users;
 using Takamura.API.Features.Users.Authenticate;
@@ -27,6 +28,7 @@ using Takamura.Application.Features.Members;
 using Takamura.Application.Features.Months;
 using Takamura.Application.Features.PoolEntries;
 using Takamura.Application.Features.SinkingFunds;
+using Takamura.Application.Features.ScheduledBills;
 using Takamura.Application.Features.Users;
 using Takamura.Application.Infrastructure;
 
@@ -47,7 +49,9 @@ builder.Services
     .AddMembers()
     .AddHistory()
     .AddExchangeRates()
+    .AddScheduledBills()
     .AddTakamuraAuthentication()
+    .AddHostedService<ScheduledBillsWorker>()
     .AddProblemDetails()
     .AddOpenApi()
     .ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -89,6 +93,7 @@ api.MapInvitations();
 api.MapMembers();
 api.MapHistory();
 api.MapExchangeRates();
+api.MapScheduledBills();
 api.MapBalances();
 
 app.Run();

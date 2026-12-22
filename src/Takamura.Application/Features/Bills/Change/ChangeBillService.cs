@@ -12,7 +12,7 @@ public sealed record ChangeBillInput(int BillId, BillBody Body, string? IfMatch)
 
 /// <summary>
 /// UC-026: replaces a bill's header and every line at once (C9), checked as when it was recorded (UC-025).
-/// A store refund is recorded here by lowering or removing the refunded lines (DEC-021).
+/// A store refund is recorded here by lowering or removing the refunded lines (DEC-021). A bill a schedule recorded is an ordinary bill (UC-030).
 /// </summary>
 public sealed class ChangeBillService(TakamuraDbContext db, BudgetAccess access, BalanceCalculator balances, TimeProvider time)
 {
@@ -45,8 +45,17 @@ public sealed class ChangeBillService(TakamuraDbContext db, BudgetAccess access,
     {
         await db.Entry(bill).Collection(b => b.Lines).LoadAsync(cancellationToken);
         var alreadyOn = bill.Lines.Select(l => l.SubCategoryId).ToHashSet();
-        var envelopes = await BillDrafts.Envelopes(db, bill.BudgetId, draft, alreadyOn, cancellationToken);
-        var rate = envelopes.IsFailed ? envelopes.ToResult() : await BillDrafts.Rate(db, draft, cancellationToken);
+        var envelopes = await BillDrafts.Envelopes(db, bill.BudgetId, draft.Lines, alreadyOn, cancellationToken);
+        var day = envelopes.IsFailed ? envelopes.ToResult() : await FreeDay(bill, draft.Date, cancellationToken);
+        var rate = day.IsFailed ? day.ToResult<RateOn>() : await BillDrafts.Rate(db, draft, cancellationToken);
         return rate.IsFailed ? rate.ToResult() : (envelopes.Value, rate.Value);
+    }
+
+    // UC-030: a schedule records one bill per day, deleted ones included, so a bill it recorded can't move onto another of its days.
+    private async Task<Result> FreeDay(Bill bill, DateOnly date, CancellationToken cancellationToken)
+    {
+        var taken = bill.ScheduledBillId is { } scheduleId && date != bill.Date
+            && await db.Bills.IgnoreQueryFilters().AnyAsync(b => b.ScheduledBillId == scheduleId && b.Date == date, cancellationToken);
+        return taken ? Result.Fail($"The schedule that recorded this bill already has one on {date:yyyy-MM-dd}") : Result.Ok();
     }
 }

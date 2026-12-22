@@ -16,7 +16,7 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222214038_AddExchangeRates";
+    public override string LastMigrationId => "20261222233147_AddScheduledBills";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -142,6 +142,9 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("rowversion");
 
+                b.Property<int?>("ScheduledBillId")
+                    .HasColumnType("int");
+
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -151,6 +154,10 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("BudgetId", "Date");
+
+                b.HasIndex("ScheduledBillId", "Date")
+                    .IsUnique()
+                    .HasFilter("[ScheduledBillId] IS NOT NULL");
 
                 b.ToTable("Bills");
             });
@@ -713,6 +720,133 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Takamura.Application.Features.ScheduledBills.ScheduledBill", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("AuthorUserId")
+                    .HasColumnType("int");
+
+                b.Property<int>("BudgetId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("CreatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(3)")
+                    .HasColumnName("CurrencyCode");
+
+                b.Property<int>("DayOfMonth")
+                    .HasColumnType("int");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateOnly?>("EndDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<DateTime>("LastUpdateAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("LastUpdatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Merchant")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateOnly>("NextDate")
+                    .HasColumnType("date");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateOnly>("StartDate")
+                    .HasColumnType("date");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AuthorUserId");
+
+                b.HasIndex("NextDate");
+
+                b.HasIndex("BudgetId", "NextDate");
+
+                b.ToTable("ScheduledBills", t =>
+                    {
+                        t.HasCheckConstraint("CK_ScheduledBills_DayOfMonth", "[DayOfMonth] BETWEEN 0 AND 28");
+                    });
+            });
+
+        modelBuilder.Entity("Takamura.Application.Features.ScheduledBills.ScheduledBillLine", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Description")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<decimal>("OriginalAmount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<int>("Position")
+                    .HasColumnType("int");
+
+                b.Property<decimal?>("Quantity")
+                    .HasPrecision(18, 3)
+                    .HasColumnType("decimal(18,3)");
+
+                b.Property<int>("ScheduledBillId")
+                    .HasColumnType("int");
+
+                b.Property<int>("SubCategoryId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SubCategoryId");
+
+                b.HasIndex("ScheduledBillId", "Position")
+                    .IsUnique();
+
+                b.ToTable("ScheduledBillLines", t =>
+                    {
+                        t.HasCheckConstraint("CK_ScheduledBillLines_OriginalAmount", "[OriginalAmount] > 0");
+                    });
+            });
+
         modelBuilder.Entity("Takamura.Application.Features.SinkingFunds.SinkingFundTarget", b =>
             {
                 var id = b.Property<int>("Id")
@@ -881,6 +1015,11 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
+                b.HasOne("Takamura.Application.Features.ScheduledBills.ScheduledBill", null)
+                    .WithMany()
+                    .HasForeignKey("ScheduledBillId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.Navigation("Budget");
             });
 
@@ -999,6 +1138,42 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Budget");
             });
 
+        modelBuilder.Entity("Takamura.Application.Features.ScheduledBills.ScheduledBill", b =>
+            {
+                b.HasOne("Takamura.Application.Features.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("AuthorUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Takamura.Application.Features.Budgets.Budget", "Budget")
+                    .WithMany()
+                    .HasForeignKey("BudgetId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Budget");
+            });
+
+        modelBuilder.Entity("Takamura.Application.Features.ScheduledBills.ScheduledBillLine", b =>
+            {
+                b.HasOne("Takamura.Application.Features.ScheduledBills.ScheduledBill", "ScheduledBill")
+                    .WithMany("Lines")
+                    .HasForeignKey("ScheduledBillId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Takamura.Application.Features.Categories.SubCategory", "SubCategory")
+                    .WithMany()
+                    .HasForeignKey("SubCategoryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("ScheduledBill");
+
+                b.Navigation("SubCategory");
+            });
+
         modelBuilder.Entity("Takamura.Application.Features.SinkingFunds.SinkingFundTarget", b =>
             {
                 b.HasOne("Takamura.Application.Features.Budgets.Budget", "Budget")
@@ -1031,6 +1206,11 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Takamura.Application.Features.Categories.Category", b =>
             {
                 b.Navigation("SubCategories");
+            });
+
+        modelBuilder.Entity("Takamura.Application.Features.ScheduledBills.ScheduledBill", b =>
+            {
+                b.Navigation("Lines");
             });
 #pragma warning restore 612, 618
     }

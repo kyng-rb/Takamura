@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Categories;
+using Takamura.Application.Features.ScheduledBills;
 
 namespace Takamura.Application.Features.Bills;
 
@@ -18,9 +19,10 @@ public sealed class Bill : EntityBase, IBudgetRow
 {
     public const int MaxLines = 100;
 
-    private Bill(int budgetId, DateOnly date, string merchant, string description, Currency currency)
+    private Bill(int budgetId, DateOnly date, string merchant, string description, Currency currency, int? scheduledBillId)
     {
         BudgetId = budgetId;
+        ScheduledBillId = scheduledBillId;
         Date = date;
         Merchant = merchant;
         Description = description;
@@ -41,10 +43,14 @@ public sealed class Bill : EntityBase, IBudgetRow
 
     public ICollection<BillLine> Lines { get; private set; } = [];
 
+    /// <summary>The schedule that recorded it (UC-030), at most once per date; null when recorded by hand.</summary>
+    public int? ScheduledBillId { get; private set; }
+
     /// <summary>The header and its lines, numbered in the order given, saved together (C9).</summary>
-    public static Bill Create(int budgetId, DateOnly date, string merchant, string description, Currency currency, IEnumerable<NewBillLine> lines)
+    public static Bill Create(
+        int budgetId, DateOnly date, string merchant, string description, Currency currency, IEnumerable<NewBillLine> lines, int? scheduledBillId = null)
     {
-        var bill = new Bill(budgetId, date, merchant, description, currency);
+        var bill = new Bill(budgetId, date, merchant, description, currency, scheduledBillId);
         bill.Number(lines);
         return bill;
     }
@@ -72,10 +78,10 @@ public sealed class Bill : EntityBase, IBudgetRow
 
 public sealed record NewBillLine(int SubCategoryId, decimal Amount, string? Description, decimal? Quantity);
 
-/// <summary>One amount on its envelope, in the bill's currency (DEC-015, DEC-022). Part of its bill: no history of its own.</summary>
-public sealed class BillLine
+/// <summary>What a line of a bill or of a scheduled bill holds (UC-025, UC-030): one amount on its envelope, in the header's currency.</summary>
+public abstract class BillLineBase
 {
-    internal BillLine(int position, int subCategoryId, string? description, decimal? quantity, decimal originalAmount)
+    protected BillLineBase(int position, int subCategoryId, string? description, decimal? quantity, decimal originalAmount)
     {
         Position = position;
         SubCategoryId = subCategoryId;
@@ -85,10 +91,6 @@ public sealed class BillLine
     }
 
     public int Id { get; private set; }
-
-    public int BillId { get; private set; }
-
-    public Bill Bill { get; private set; } = null!;
 
     public int Position { get; private set; }
 
@@ -103,6 +105,19 @@ public sealed class BillLine
     public decimal OriginalAmount { get; private set; }
 }
 
+/// <summary>One amount on its envelope, in the bill's currency (DEC-015, DEC-022). Part of its bill: no history of its own.</summary>
+public sealed class BillLine : BillLineBase
+{
+    internal BillLine(int position, int subCategoryId, string? description, decimal? quantity, decimal originalAmount)
+        : base(position, subCategoryId, description, quantity, originalAmount)
+    {
+    }
+
+    public int BillId { get; private set; }
+
+    public Bill Bill { get; private set; } = null!;
+}
+
 public sealed class BillConfiguration : IEntityTypeConfiguration<Bill>
 {
     public void Configure(EntityTypeBuilder<Bill> builder)
@@ -112,6 +127,10 @@ public sealed class BillConfiguration : IEntityTypeConfiguration<Bill>
         builder.HasOne(b => b.Budget).WithMany().HasForeignKey(b => b.BudgetId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(b => b.Lines).WithOne(l => l.Bill).HasForeignKey(l => l.BillId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(b => new { b.BudgetId, b.Date });
+
+        // UC-030: a re-run or a second instance never records a schedule's bill twice; a deleted one still counts.
+        builder.HasOne<ScheduledBill>().WithMany().HasForeignKey(b => b.ScheduledBillId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(b => new { b.ScheduledBillId, b.Date }).IsUnique().HasFilter("[ScheduledBillId] IS NOT NULL");
     }
 }
 
