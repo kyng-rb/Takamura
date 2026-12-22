@@ -27,4 +27,7 @@ public sealed class User : EntityBase
         new(externalSubject, email, displayName);
 
     public void ChangeEmail(string email) => Email = email;
+
+    /// <summary>UC-002: after the first sign-in the display name belongs to the user.</summary>
+    public void Rename(string displayName) => DisplayName = displayName;
 }

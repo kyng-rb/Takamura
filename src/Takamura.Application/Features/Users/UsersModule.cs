@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Takamura.Application.Features.Users.Authenticate;
+using Takamura.Application.Features.Users.ChangeMe;
 using Takamura.Application.Features.Users.RetrieveMe;
 
 namespace Takamura.Application.Features.Users;
@@ -17,6 +18,7 @@ public static class UsersModule
         services.AddOptions<UsersOptions>().BindConfiguration(UsersOptions.Section);
         services.AddScoped<AuthenticateUserService>();
         services.AddScoped<RetrieveMeService>();
+        services.AddScoped<ChangeMeService>();
         return services;
     }
 }
