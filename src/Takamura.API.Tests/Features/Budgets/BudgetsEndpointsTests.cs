@@ -84,11 +84,6 @@ public sealed class BudgetsEndpointsTests(SqlServerFixture sql) : IDisposable
 
     public void Dispose() => _api.Dispose();
 
-    private async Task<HttpClient> SignedIn(int? userId = null)
-    {
-        var id = userId ?? await TestUsers.Create(sql, displayName: "Ana");
-        await using var db = sql.CreateContext(new());
-        var subject = db.Users.Where(u => u.Id == id).Select(u => u.ExternalSubject).Single();
-        return _api.CreateClient(TestTokens.For(subject));
-    }
+    private async Task<HttpClient> SignedIn(int? userId = null) =>
+        await _api.CreateClient(sql, userId ?? await TestUsers.Create(sql, displayName: "Ana"));
 }

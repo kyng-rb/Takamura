@@ -1,59 +1,70 @@
 using FluentResults;
 using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
+using Takamura.Application.Features.Categories;
 using Takamura.Application.Features.Users;
 using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Budgets.Create;
 
-public sealed record CreateBudgetInput(string? Title);
+public sealed record CreateBudgetInput(string? Title, int? CopyCategoriesFromBudgetId = null);
 
 public sealed record CreateBudgetOutput(int Id, string Title, BudgetRole Role, bool Archived, string RowVersion) : IVersioned;
 
-/// <summary>UC-013: a new budget owned by the caller. Copying categories (A1) comes with Categories (build order step 3).</summary>
+/// <summary>UC-013: a new budget owned by the caller, optionally with the active category tree of another of their budgets (A1).</summary>
 public sealed class CreateBudgetService(TakamuraDbContext db, ICurrentUser currentUser)
 {
     private const string Duplicate = "A budget with this title already exists";
 
     public async Task<Result<CreateBudgetOutput>> Handle(CreateBudgetInput input, CancellationToken cancellationToken)
     {
-        var title = Title(input.Title);
+        var title = Text.Required(input.Title, "Title", Budget.MaxTitleLength);
         if (title.IsFailed)
         {
             return title.ToResult();
         }
 
         var budget = Budget.Create(title.Value, currentUser.Id);
-        return await Save(budget, cancellationToken)
+        db.Budgets.Add(budget);
+        var copied = await CopyCategories(input.CopyCategoriesFromBudgetId, budget, cancellationToken);
+        if (copied.IsFailed)
+        {
+            return copied;
+        }
+
+        return await db.TrySaveUnique(cancellationToken)
             ? new CreateBudgetOutput(budget.Id, budget.Title, BudgetRole.Owner, budget.IsArchived, RowVersions.Format(budget.RowVersion))
             : Result.Fail(Duplicate);
     }
 
-    private static Result<string> Title(string? title)
+    // A1: active categories and subcategories with their types and order; never money rows or targets. The source may be archived.
+    private async Task<Result> CopyCategories(int? sourceId, Budget budget, CancellationToken cancellationToken)
     {
-        var trimmed = title?.Trim() ?? string.Empty;
-        if (trimmed.Length == 0)
+        if (sourceId is null)
         {
-            return Result.Fail("Title is required");
+            return Result.Ok();
         }
 
-        return trimmed.Length > Budget.MaxTitleLength
-            ? Result.Fail($"Title must be at most {Budget.MaxTitleLength} characters")
-            : trimmed;
-    }
+        if (!await db.Budgets.AnyAsync(b => b.Id == sourceId, cancellationToken))
+        {
+            return Result.Fail("Budget to copy from does not exist");
+        }
 
-    // The unique index (owner, title) is the one place that decides a duplicate, also between simultaneous requests.
-    private async Task<bool> Save(Budget budget, CancellationToken cancellationToken)
-    {
-        db.Budgets.Add(budget);
-        try
+        var categories = await db.Categories.AsNoTracking()
+            .Where(c => c.BudgetId == sourceId)
+            .OrderBy(c => c.SortOrder)
+            .Select(c => new
+            {
+                c.Description,
+                c.SortOrder,
+                SubCategories = c.SubCategories.Where(s => !s.IsArchived).OrderBy(s => s.SortOrder).Select(s => new { s.Description, s.Type }).ToList(),
+            })
+            .ToListAsync(cancellationToken);
+        foreach (var category in categories.Where(c => c.SubCategories.Count > 0))
         {
-            await db.SaveChangesAsync(cancellationToken);
-            return true;
+            db.Categories.Add(Category.Create(budget, category.Description, category.SortOrder, category.SubCategories.Select(s => (s.Description, s.Type))));
         }
-        catch (DbUpdateException exception) when (exception.IsUniqueViolation())
-        {
-            return false;
-        }
+
+        return Result.Ok();
     }
 }

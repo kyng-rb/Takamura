@@ -9,6 +9,7 @@ public static class BudgetsModule
 {
     public static IServiceCollection AddBudgets(this IServiceCollection services)
     {
+        services.AddScoped<BudgetAccess>();
         services.AddScoped<CreateBudgetService>();
         services.AddScoped<ListBudgetsService>();
         services.AddScoped<RetrieveBudgetService>();

@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Budgets;
+using Takamura.Application.Features.Categories;
 using Takamura.Application.Features.Users;
 
 namespace Takamura.Application.Infrastructure.Database;
@@ -27,6 +28,10 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
 
     public DbSet<BudgetMember> BudgetMembers => Set<BudgetMember>();
 
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<SubCategory> SubCategories => Set<SubCategory>();
+
     private int? CurrentUserId => currentUser.SignedInId;
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -48,6 +53,8 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
         }
 
         modelBuilder.Entity<Budget>().HasQueryFilter(MembershipFilter, b => b.Members.Any(m => m.UserId == CurrentUserId));
+        modelBuilder.Entity<Category>().HasQueryFilter(MembershipFilter, c => c.Budget.Members.Any(m => m.UserId == CurrentUserId));
+        modelBuilder.Entity<SubCategory>().HasQueryFilter(MembershipFilter, s => s.Category.Budget.Members.Any(m => m.UserId == CurrentUserId));
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)

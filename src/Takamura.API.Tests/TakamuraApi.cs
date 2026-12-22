@@ -19,6 +19,14 @@ public sealed class TakamuraApi(
 {
     public const string Bearer = "Authentication:Schemes:Bearer:";
 
+    /// <summary>A client signed in as a user the test arranged with <c>TestUsers</c>.</summary>
+    public async Task<HttpClient> CreateClient(Application.Tests.SqlServerFixture sql, int userId)
+    {
+        await using var db = sql.CreateContext(new());
+        var subject = db.Users.Where(u => u.Id == userId).Select(u => u.ExternalSubject).Single();
+        return CreateClient(TestTokens.For(subject));
+    }
+
     public HttpClient CreateClient(string token)
     {
         var client = CreateClient();

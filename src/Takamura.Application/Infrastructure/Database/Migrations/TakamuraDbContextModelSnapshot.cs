@@ -16,7 +16,7 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222165155_AddBudgets";
+    public override string LastMigrationId => "20261222185045_AddCategories";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -138,6 +138,119 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("BudgetMembers");
             });
 
+        modelBuilder.Entity("Takamura.Application.Features.Categories.Category", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("BudgetId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("CreatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTime>("LastUpdateAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("LastUpdatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("int");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BudgetId", "Description")
+                    .IsUnique()
+                    .HasFilter("[Status] <> 'Deleted'");
+
+                b.ToTable("Categories");
+            });
+
+        modelBuilder.Entity("Takamura.Application.Features.Categories.SubCategory", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("CategoryId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("CreatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<bool>("IsArchived")
+                    .HasColumnType("bit");
+
+                b.Property<DateTime>("LastUpdateAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("LastUpdatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("int");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CategoryId", "Description")
+                    .IsUnique()
+                    .HasFilter("[Status] <> 'Deleted'");
+
+                b.ToTable("SubCategories");
+            });
+
         modelBuilder.Entity("Takamura.Application.Features.Users.User", b =>
             {
                 var id = b.Property<int>("Id")
@@ -219,9 +332,36 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Takamura.Application.Features.Categories.Category", b =>
+            {
+                b.HasOne("Takamura.Application.Features.Budgets.Budget", "Budget")
+                    .WithMany()
+                    .HasForeignKey("BudgetId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Budget");
+            });
+
+        modelBuilder.Entity("Takamura.Application.Features.Categories.SubCategory", b =>
+            {
+                b.HasOne("Takamura.Application.Features.Categories.Category", "Category")
+                    .WithMany("SubCategories")
+                    .HasForeignKey("CategoryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Category");
+            });
+
         modelBuilder.Entity("Takamura.Application.Features.Budgets.Budget", b =>
             {
                 b.Navigation("Members");
+            });
+
+        modelBuilder.Entity("Takamura.Application.Features.Categories.Category", b =>
+            {
+                b.Navigation("SubCategories");
             });
 #pragma warning restore 612, 618
     }

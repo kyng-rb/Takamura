@@ -99,6 +99,8 @@ Routes have at most three `/` (DEC-019). A feature maps two route groups: `api/b
 - An action never calls another feature's actions.
 - Logic that several features need belongs to the feature that owns the concept, not to `Common`. `BalanceCalculator` lives in `Balances`, is registered by `AddBalances()`, and is injected where it is needed (NFR-MAINT-01).
 - `Common` holds only building blocks with no business meaning. If a class needs a business word to describe it, it belongs to a feature.
+- `BudgetAccess` (in `Budgets`) is the one place for C1 and the roles of catalog §2: `CanRead` (members; 404 for anyone else), `CanWrite` (Owner and Editor; 400 `Budget is archived`, C12) and `CanManage` (Owner). A record addressed by its own id (`api/categories/{categoryId}`) is first found through the filtered `DbSet` (404 `Category does not exist`), then checked against its budget.
+- Building blocks in `Common`: `Text.Required` (trimmed, required, at most 100 characters, C8 messages); `db.TrySaveUnique()` saves and answers false when a unique index rejects the row, so the index is the one place that decides a duplicate.
 
 ## Registration
 

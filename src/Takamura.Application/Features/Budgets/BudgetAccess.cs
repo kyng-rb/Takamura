@@ -1,0 +1,57 @@
+using FluentResults;
+using Microsoft.EntityFrameworkCore;
+using Takamura.Application.Common;
+using Takamura.Application.Features.Users;
+using Takamura.Application.Infrastructure.Database;
+
+namespace Takamura.Application.Features.Budgets;
+
+/// <summary>
+/// C1 and the permission matrix of catalog §2, in one place for every feature (NFR-MAINT-01, NFR-SEC-04).
+/// A budget the caller isn't a member of doesn't exist for them (404); C12: an archived budget is read-only.
+/// </summary>
+public sealed class BudgetAccess(TakamuraDbContext db, ICurrentUser currentUser)
+{
+    public async Task<Result> CanRead(int budgetId, CancellationToken cancellationToken) =>
+        (await Find(budgetId, cancellationToken)).ToResult();
+
+    /// <summary>Money rows and categories: Owner and Editor, in a budget that isn't archived.</summary>
+    public async Task<Result> CanWrite(int budgetId, CancellationToken cancellationToken)
+    {
+        var membership = await Find(budgetId, cancellationToken);
+        if (membership.IsFailed)
+        {
+            return membership.ToResult();
+        }
+
+        if (membership.Value.Role == BudgetRole.Viewer)
+        {
+            return Result.Fail(new ForbiddenError("Only editors and owners can change this budget"));
+        }
+
+        return membership.Value.IsArchived ? Result.Fail("Budget is archived") : Result.Ok();
+    }
+
+    /// <summary>Renaming, archiving, deleting, sharing and transferring the budget: the Owner only.</summary>
+    public async Task<Result> CanManage(int budgetId, CancellationToken cancellationToken)
+    {
+        var membership = await Find(budgetId, cancellationToken);
+        if (membership.IsFailed)
+        {
+            return membership.ToResult();
+        }
+
+        return membership.Value.Role == BudgetRole.Owner ? Result.Ok() : Result.Fail(new ForbiddenError("Only the owner can do this"));
+    }
+
+    private async Task<Result<Membership>> Find(int budgetId, CancellationToken cancellationToken)
+    {
+        var membership = await db.Budgets.AsNoTracking()
+            .Where(b => b.Id == budgetId)
+            .Select(b => new Membership(b.Members.Where(m => m.UserId == currentUser.Id).Select(m => m.Role).First(), b.IsArchived))
+            .SingleOrDefaultAsync(cancellationToken);
+        return membership is null ? Result.Fail(new NotFoundError("Budget does not exist")) : membership;
+    }
+
+    private sealed record Membership(BudgetRole Role, bool IsArchived);
+}

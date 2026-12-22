@@ -2,9 +2,11 @@ using System.Text.Json.Serialization;
 using Scalar.AspNetCore;
 using Takamura.API.Common;
 using Takamura.API.Features.Budgets;
+using Takamura.API.Features.Categories;
 using Takamura.API.Features.Users;
 using Takamura.API.Features.Users.Authenticate;
 using Takamura.Application.Features.Budgets;
+using Takamura.Application.Features.Categories;
 using Takamura.Application.Features.Users;
 using Takamura.Application.Infrastructure;
 
@@ -14,6 +16,7 @@ builder.Services
     .AddInfrastructure(builder.Configuration)
     .AddUsers()
     .AddBudgets()
+    .AddCategories()
     .AddTakamuraAuthentication()
     .AddProblemDetails()
     .AddOpenApi()
@@ -46,5 +49,6 @@ var api = app.MapGroup("api")
 
 api.MapUsers();
 api.MapBudgets();
+api.MapCategories();
 
 app.Run();

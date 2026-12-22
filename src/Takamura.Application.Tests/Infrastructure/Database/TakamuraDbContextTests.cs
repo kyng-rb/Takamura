@@ -69,18 +69,19 @@ public sealed class TakamuraDbContextTests(SqlServerFixture sql)
         Assert.False(await db.Users.AnyAsync(u => u.Id == id));
     }
 
+    // Data that belongs to nobody's budget. BudgetMember is the membership itself: it is read through its filtered Budget (NFR-SEC-03).
+    private static readonly Type[] Global = [typeof(User), typeof(BudgetMember)];
+
     [Fact]
-    public void Budget_and_every_entity_of_a_budget_show_only_the_callers_budgets()
+    public void Every_entity_but_the_global_ones_shows_only_the_callers_budgets()
     {
         using var db = sql.CreateContext(new CurrentUser());
 
-        // BudgetMember is the membership itself: it is read through its filtered Budget, never on its own (NFR-SEC-03).
-        var scoped = db.Model.GetEntityTypes()
-            .Where(t => t.ClrType == typeof(Budget) || (t.FindProperty("BudgetId") is not null && t.ClrType != typeof(BudgetMember)))
-            .ToList();
+        var scoped = db.Model.GetEntityTypes().Where(t => !Global.Contains(t.ClrType)).ToList();
 
         Assert.Contains(scoped, t => t.ClrType == typeof(Budget));
-        Assert.All(scoped, t => Assert.Contains(t.GetDeclaredQueryFilters(), f => f.Key == TakamuraDbContext.MembershipFilter));
+        Assert.All(scoped, t => Assert.True(
+            t.GetDeclaredQueryFilters().Any(f => f.Key == TakamuraDbContext.MembershipFilter), $"{t.ClrType.Name} has no Membership filter"));
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Budgets.Create;
+using Takamura.Application.Features.Categories;
 
 namespace Takamura.Application.Tests.Features.Budgets.Create;
 
@@ -90,10 +91,43 @@ public sealed class CreateBudgetServiceTests(SqlServerFixture sql)
         Assert.All(results.Where(r => r.IsFailed), r => Assert.Equal("A budget with this title already exists", Assert.Single(r.Errors).Message));
     }
 
-    private async Task<FluentResults.Result<CreateBudgetOutput>> Create(int userId, string? title)
+    [Fact]
+    public async Task Copies_the_active_categories_of_another_budget_with_their_types_and_order()
+    {
+        var me = await TestUsers.Create(sql);
+        var source = await TestBudgets.Create(sql, me, "2027");
+        var (_, servicios) = await TestCategories.Create(sql, me, source, "Servicios", 1, ("Luz", SubCategoryType.Regular), ("Cable", SubCategoryType.Regular), ("Agua", SubCategoryType.Regular));
+        var (_, viejos) = await TestCategories.Create(sql, me, source, "Viejos", 2, ("Revista", SubCategoryType.Regular));
+        await TestCategories.Create(sql, me, source, "Ahorro", 3, ("Navidad", SubCategoryType.SinkingFund));
+        await TestCategories.ArchiveSubCategory(sql, servicios[1]);
+        await TestCategories.ArchiveSubCategory(sql, viejos[0]);
+        await TestBudgets.Archive(sql, source);
+
+        var created = await Create(me, "2028", copyFrom: source);
+
+        await using var db = sql.CreateContext(TestUsers.SignedIn(me));
+        var tree = db.Categories.Where(c => c.BudgetId == created.Value.Id).OrderBy(c => c.SortOrder)
+            .Select(c => new { c.Description, Subs = c.SubCategories.OrderBy(s => s.SortOrder).Select(s => s.Description + ":" + s.Type).ToList() })
+            .ToList();
+        Assert.Equal(["Servicios", "Ahorro"], tree.Select(c => c.Description));
+        Assert.Equal(["Luz:Regular", "Agua:Regular"], tree[0].Subs);
+        Assert.Equal(["Navidad:SinkingFund"], tree[1].Subs);
+    }
+
+    [Fact]
+    public async Task A_budget_to_copy_from_must_be_one_of_mine()
+    {
+        var other = await TestBudgets.Create(sql, await TestUsers.Create(sql), "Ajeno");
+
+        var result = await Create(await TestUsers.Create(sql), "2028", copyFrom: other);
+
+        Assert.Equal("Budget to copy from does not exist", Assert.Single(result.Errors).Message);
+    }
+
+    private async Task<FluentResults.Result<CreateBudgetOutput>> Create(int userId, string? title, int? copyFrom = null)
     {
         var currentUser = TestUsers.SignedIn(userId);
         await using var db = sql.CreateContext(currentUser);
-        return await new CreateBudgetService(db, currentUser).Handle(new CreateBudgetInput(title), CancellationToken.None);
+        return await new CreateBudgetService(db, currentUser).Handle(new CreateBudgetInput(title, copyFrom), CancellationToken.None);
     }
 }
