@@ -69,9 +69,7 @@ public sealed class RetrieveCashBalanceService(TakamuraDbContext db, BudgetAcces
 
     private async Task<int> MissingRateBills(int budgetId, YearMonth month, CancellationToken cancellationToken)
     {
-        var last = month.LastDay;
-        var foreign = await db.Bills.Where(b => b.BudgetId == budgetId && b.Currency != Currency.USD && b.Date <= last)
-            .Select(b => new { b.Currency, b.Date }).ToListAsync(cancellationToken);
+        var foreign = await ExchangeRateResolver.ForeignBills(db, budgetId, null, month.LastDay, cancellationToken);
         var rates = await ExchangeRateResolver.Table(db, cancellationToken);
         return foreign.Count(b => rates.On(b.Currency, b.Date) is null);
     }

@@ -1,11 +1,12 @@
 using Takamura.API.Common;
 using Takamura.Application.Features.Balances.CashBalance;
+using Takamura.Application.Features.Balances.Monthly;
 using Takamura.Application.Features.Balances.Retrieve;
 using Takamura.Application.Features.Balances.YearToDate;
 
 namespace Takamura.API.Features.Balances;
 
-/// <summary>UC-031, UC-032, UC-044: balances under their budget (DEC-019).</summary>
+/// <summary>UC-031, UC-032, UC-044, UC-039: balances under their budget (DEC-019).</summary>
 public static class BalancesEndpoints
 {
     public static IEndpointRouteBuilder MapBalances(this IEndpointRouteBuilder api)
@@ -30,6 +31,15 @@ public static class BalancesEndpoints
             .WithName("RetrieveCashBalance")
             .WithSummary("Get the money that should be in the account and where it sits in the plan")
             .Produces<CashBalance>()
+            .ProducesBudgetProblems();
+        api.MapGroup("budgets/{budgetId:int}/monthly-spending").WithTags("Balances")
+            .MapGet(
+                string.Empty,
+                async (int budgetId, RetrieveMonthlySpendingService service, CancellationToken cancellationToken, int? fromYear = null, int? fromMonth = null, int? toYear = null, int? toMonth = null, string? groupBy = null) =>
+                    (await service.Handle(new RetrieveMonthlySpendingInput(budgetId, fromYear, fromMonth, toYear, toMonth, groupBy), cancellationToken)).ToHttp())
+            .WithName("RetrieveMonthlySpending")
+            .WithSummary("Compare assigned and spent per category, subcategory or type over up to 24 months")
+            .Produces<MonthlySpending>()
             .ProducesBudgetProblems();
         return api;
     }
