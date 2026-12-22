@@ -13,8 +13,7 @@ public sealed class AuthenticateUserServiceTests(SqlServerFixture sql)
     [Fact]
     public async Task A_known_subject_signs_in_as_that_user()
     {
-        var (subject, email) = (TestUsers.NewSubject(), TestUsers.NewEmail());
-        var id = await SignUp(subject, email, "Ana");
+        var (subject, email, id) = await KnownUser();
 
         var (result, signedIn) = await Authenticate(new(subject, email, "Ana"));
 
@@ -38,8 +37,7 @@ public sealed class AuthenticateUserServiceTests(SqlServerFixture sql)
     [Fact]
     public async Task A_token_without_email_keeps_the_stored_email()
     {
-        var (subject, email) = (TestUsers.NewSubject(), TestUsers.NewEmail());
-        var id = await SignUp(subject, email, "Ana");
+        var (subject, email, id) = await KnownUser();
 
         var (result, _) = await Authenticate(new(subject, Email: "  ", Name: null));
 
@@ -50,8 +48,7 @@ public sealed class AuthenticateUserServiceTests(SqlServerFixture sql)
     [Fact]
     public async Task An_email_too_long_to_store_is_ignored_instead_of_failing()
     {
-        var (subject, email) = (TestUsers.NewSubject(), TestUsers.NewEmail());
-        var id = await SignUp(subject, email, "Ana");
+        var (subject, email, id) = await KnownUser();
 
         var (result, signedIn) = await Authenticate(new(subject, new string('a', 250) + "@x.com", "Ana"));
 
@@ -124,8 +121,7 @@ public sealed class AuthenticateUserServiceTests(SqlServerFixture sql)
     [Fact]
     public async Task A_deleted_user_is_disabled()
     {
-        var (subject, email) = (TestUsers.NewSubject(), TestUsers.NewEmail());
-        var id = await SignUp(subject, email, "Ana");
+        var (subject, email, id) = await KnownUser();
         await TestUsers.MarkDeleted(sql, id);
 
         var (result, signedIn) = await Authenticate(new(subject, email, "Ana"), allowed: email);
@@ -146,6 +142,12 @@ public sealed class AuthenticateUserServiceTests(SqlServerFixture sql)
         var id = Assert.Single(attempts.Select(a => a.SignedIn).Distinct());
         await using var db = sql.CreateContext(new CurrentUser());
         Assert.Equal(id, await db.Users.Where(u => u.ExternalSubject == subject).Select(u => u.Id).SingleAsync());
+    }
+
+    private async Task<(string Subject, string Email, int Id)> KnownUser()
+    {
+        var (subject, email) = (TestUsers.NewSubject(), TestUsers.NewEmail());
+        return (subject, email, await SignUp(subject, email, "Ana"));
     }
 
     private async Task<int> SignUp(string subject, string email, string name)

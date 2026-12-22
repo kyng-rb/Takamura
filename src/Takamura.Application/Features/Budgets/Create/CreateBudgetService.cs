@@ -23,11 +23,6 @@ public sealed class CreateBudgetService(TakamuraDbContext db, ICurrentUser curre
             return title.ToResult();
         }
 
-        if (await db.Budgets.AnyAsync(b => b.OwnerUserId == currentUser.Id && b.Title == title.Value, cancellationToken))
-        {
-            return Result.Fail(Duplicate);
-        }
-
         var budget = Budget.Create(title.Value, currentUser.Id);
         return await Save(budget, cancellationToken)
             ? new CreateBudgetOutput(budget.Id, budget.Title, BudgetRole.Owner, budget.IsArchived, RowVersions.Format(budget.RowVersion))
@@ -47,7 +42,7 @@ public sealed class CreateBudgetService(TakamuraDbContext db, ICurrentUser curre
             : trimmed;
     }
 
-    // The unique index answers when another request created the same title between the check and the save.
+    // The unique index (owner, title) is the one place that decides a duplicate, also between simultaneous requests.
     private async Task<bool> Save(Budget budget, CancellationToken cancellationToken)
     {
         db.Budgets.Add(budget);
