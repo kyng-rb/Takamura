@@ -7,15 +7,15 @@ using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Categories.Change;
 
-/// <summary>Absent or null keeps the value. <see cref="Archived"/> on a category is a shortcut for all its subcategories (UC-011 A2, A3).</summary>
-public sealed record ChangeCategoryInput(int CategoryId, string? Description, int? SortOrder, bool? Archived, string? IfMatch);
+/// <summary>Absent or null keeps the value; a blank <see cref="Icon"/> takes it away. <see cref="Archived"/> on a category is a shortcut for all its subcategories (UC-011 A2, A3).</summary>
+public sealed record ChangeCategoryInput(int CategoryId, string? Description, int? SortOrder, bool? Archived, string? IfMatch, string? Icon = null);
 
 /// <summary>UC-011: rename, reorder, archive or unarchive a category. None of it changes a balance.</summary>
 public sealed class ChangeCategoryService(TakamuraDbContext db, BudgetAccess access, BalanceCalculator balances, TimeProvider time)
 {
     public async Task<Result<CategoryNode>> Handle(ChangeCategoryInput input, CancellationToken cancellationToken)
     {
-        var errors = CategoryRules.Validate(input.Description, input.SortOrder);
+        var errors = CategoryRules.Validate(input.Description, input.SortOrder, input.Icon);
         if (errors.Count > 0)
         {
             return Result.Fail(errors);
@@ -34,6 +34,7 @@ public sealed class ChangeCategoryService(TakamuraDbContext db, BudgetAccess acc
             return renamed;
         }
 
+        category.Picture(CategoryRules.Icon(category.Icon, input.Icon));
         if (input.SortOrder is { } position)
         {
             SortOrders.Place(await CategoryRules.Siblings(db, category, cancellationToken), category, position, (c, order) => c.Order(order));

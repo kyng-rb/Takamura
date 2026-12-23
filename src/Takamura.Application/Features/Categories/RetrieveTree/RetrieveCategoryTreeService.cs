@@ -32,10 +32,11 @@ public sealed class RetrieveCategoryTreeService(TakamuraDbContext db, BudgetAcce
             {
                 c.Id,
                 c.Description,
+                c.Icon,
                 c.SortOrder,
                 c.RowVersion,
                 SubCategories = c.SubCategories.OrderBy(s => s.SortOrder).ThenBy(s => s.Description)
-                    .Select(s => new { s.Id, s.Description, s.Type, s.SortOrder, s.IsArchived, s.RowVersion })
+                    .Select(s => new { s.Id, s.Description, s.Type, s.Icon, s.SortOrder, s.IsArchived, s.RowVersion })
                     .ToList(),
             })
             .ToListAsync(cancellationToken);
@@ -44,12 +45,13 @@ public sealed class RetrieveCategoryTreeService(TakamuraDbContext db, BudgetAcce
             .Select(c => new CategoryNode(
                 c.Id,
                 c.Description,
+                c.Icon,
                 c.SortOrder,
                 c.SubCategories.All(s => s.IsArchived),
                 RowVersions.Format(c.RowVersion),
                 [.. c.SubCategories
                     .Where(s => (input.IncludeArchived || !s.IsArchived) && (type.Value is null || s.Type == type.Value))
-                    .Select(s => new SubCategoryNode(s.Id, s.Description, s.Type, s.SortOrder, s.IsArchived, RowVersions.Format(s.RowVersion)))]))
+                    .Select(s => new SubCategoryNode(s.Id, s.Description, s.Type, s.Icon, s.SortOrder, s.IsArchived, RowVersions.Format(s.RowVersion)))]))
             .Where(c => (input.IncludeArchived || !c.Archived) && (type.Value is null || c.SubCategories.Count > 0))
             .ToList();
     }

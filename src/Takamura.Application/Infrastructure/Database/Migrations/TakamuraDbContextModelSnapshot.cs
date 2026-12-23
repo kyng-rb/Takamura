@@ -16,7 +16,7 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222233147_AddScheduledBills";
+    public override string LastMigrationId => "20261223033649_AddCategoryIcons";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -337,6 +337,11 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("nvarchar(100)");
 
+                b.Property<string>("Icon")
+                    .HasMaxLength(50)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(50)");
+
                 b.Property<DateTime>("LastUpdateAt")
                     .HasColumnType("datetime2");
 
@@ -388,6 +393,11 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(100)
                     .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("Icon")
+                    .HasMaxLength(50)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(50)");
 
                 b.Property<bool>("IsArchived")
                     .HasColumnType("bit");

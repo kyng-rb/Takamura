@@ -10,7 +10,7 @@ public static class TestCategories
         SqlServerFixture sql, int userId, int budgetId, string description, int sortOrder, params (string Description, SubCategoryType Type)[] subCategories)
     {
         await using var db = sql.CreateContext(TestUsers.SignedIn(userId));
-        var category = Category.Create(budgetId, description, sortOrder, subCategories);
+        var category = Category.Create(budgetId, description, null, sortOrder, subCategories.Select(s => new NewEnvelope(s.Description, s.Type)));
         db.Categories.Add(category);
         await db.SaveChangesAsync();
         return (category.Id, [.. category.SubCategories.OrderBy(s => s.SortOrder).Select(s => s.Id)]);

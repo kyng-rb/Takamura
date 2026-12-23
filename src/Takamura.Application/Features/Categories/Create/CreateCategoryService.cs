@@ -6,9 +6,9 @@ using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Categories.Create;
 
-public sealed record NewSubCategory(string? Description, string? Type);
+public sealed record NewSubCategory(string? Description, string? Type, string? Icon = null);
 
-public sealed record CreateCategoryInput(int BudgetId, string? Description, IReadOnlyList<NewSubCategory>? SubCategories);
+public sealed record CreateCategoryInput(int BudgetId, string? Description, IReadOnlyList<NewSubCategory>? SubCategories, string? Icon = null);
 
 public sealed record CreateCategoryOutput(int Id, string RowVersion, IReadOnlyList<SubCategorySummary> SubCategories) : IVersioned;
 
@@ -20,21 +20,21 @@ public sealed class CreateCategoryService(TakamuraDbContext db, BudgetAccess acc
     public async Task<Result<CreateCategoryOutput>> Handle(CreateCategoryInput input, CancellationToken cancellationToken)
     {
         var valid = Text.Required(input.Description, "Description")
-            .Bind(description => SubCategories(input.SubCategories ?? []).Map(subCategories => (description, subCategories)));
+            .Bind(description => Icons.Parse(input.Icon).Bind(icon => SubCategories(input.SubCategories ?? []).Map(envelopes => (description, icon, envelopes))));
         if (valid.IsFailed)
         {
             return valid.ToResult();
         }
 
         var allowed = await access.CanWrite(input.BudgetId, cancellationToken);
-        return allowed.IsFailed ? allowed : await Create(input.BudgetId, valid.Value.description, valid.Value.subCategories, cancellationToken);
+        return allowed.IsFailed ? allowed : await Create(input.BudgetId, valid.Value.description, valid.Value.icon, valid.Value.envelopes, cancellationToken);
     }
 
     private async Task<Result<CreateCategoryOutput>> Create(
-        int budgetId, string description, List<(string, SubCategoryType)> subCategories, CancellationToken cancellationToken)
+        int budgetId, string description, string? icon, List<NewEnvelope> envelopes, CancellationToken cancellationToken)
     {
         var last = await db.Categories.Where(c => c.BudgetId == budgetId).MaxAsync(c => (int?)c.SortOrder, cancellationToken) ?? 0;
-        var category = Category.Create(budgetId, description, last + 1, subCategories);
+        var category = Category.Create(budgetId, description, icon, last + 1, envelopes);
         db.Categories.Add(category);
         if (!await db.TrySaveUnique(cancellationToken))
         {
@@ -45,7 +45,7 @@ public sealed class CreateCategoryService(TakamuraDbContext db, BudgetAccess acc
             category.Id, RowVersions.Format(category.RowVersion), [.. category.SubCategories.OrderBy(s => s.SortOrder).Select(SubCategorySummary.From)]);
     }
 
-    private static Result<List<(string, SubCategoryType)>> SubCategories(IReadOnlyList<NewSubCategory> requested)
+    private static Result<List<NewEnvelope>> SubCategories(IReadOnlyList<NewSubCategory> requested)
     {
         if (requested.Count == 0)
         {
@@ -65,12 +65,13 @@ public sealed class CreateCategoryService(TakamuraDbContext db, BudgetAccess acc
         }
 
         var subCategories = parsed.Select(p => p.Value).ToList();
-        return subCategories.DistinctBy(s => s.Item1, StringComparer.OrdinalIgnoreCase).Count() == subCategories.Count
+        return subCategories.DistinctBy(s => s.Description, StringComparer.OrdinalIgnoreCase).Count() == subCategories.Count
             ? subCategories
             : Result.Fail("SubCategory descriptions must be unique");
     }
 
-    private static Result<(string, SubCategoryType)> Parse(NewSubCategory subCategory) =>
+    private static Result<NewEnvelope> Parse(NewSubCategory subCategory) =>
         Text.Required(subCategory.Description, "SubCategory description")
-            .Bind(description => SubCategoryTypes.Parse(subCategory.Type).Map(type => (description, type)));
+            .Bind(description => SubCategoryTypes.Parse(subCategory.Type)
+                .Bind(type => Icons.Parse(subCategory.Icon).Map(icon => new NewEnvelope(description, type, icon))));
 }

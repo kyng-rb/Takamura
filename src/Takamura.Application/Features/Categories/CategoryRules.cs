@@ -19,12 +19,16 @@ internal static class CategoryRules
     public const string SubCategoryTwin = "This category already has a subcategory with this description";
 
     /// <summary>Only what was sent is checked: a field left out keeps its value. All errors together (C8).</summary>
-    public static List<string> Validate(string? description, int? sortOrder)
+    public static List<string> Validate(string? description, int? sortOrder, string? icon)
     {
         var errors = description is null ? [] : Text.Required(description, "Description").Errors.Select(e => e.Message).ToList();
         errors.AddRange(sortOrder < 1 ? ["Sort order must be greater than 0"] : []);
+        errors.AddRange(Icons.Parse(icon).Errors.Select(e => e.Message));
         return errors;
     }
+
+    /// <summary>The icon after a change: null keeps it and blank takes it away (DEC-023). Already checked by <see cref="Validate"/>.</summary>
+    public static string? Icon(string? current, string? sent) => sent is null ? current : Icons.Parse(sent).Value;
 
     /// <summary>A budget's categories in their current order, tracked, for <see cref="SortOrders"/>.</summary>
     public static Task<List<Category>> Siblings(TakamuraDbContext db, Category category, CancellationToken cancellationToken) =>

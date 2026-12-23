@@ -37,7 +37,7 @@ public sealed class CreateBudgetService(TakamuraDbContext db, ICurrentUser curre
             : Result.Fail(Duplicate);
     }
 
-    // A1: active categories and subcategories with their types and order; never money rows or targets. The source may be archived.
+    // A1: active categories and subcategories with their types, icons and order; never money rows or targets. The source may be archived.
     private async Task<Result> CopyCategories(int? sourceId, Budget budget, CancellationToken cancellationToken)
     {
         if (sourceId is null)
@@ -56,13 +56,14 @@ public sealed class CreateBudgetService(TakamuraDbContext db, ICurrentUser curre
             .Select(c => new
             {
                 c.Description,
+                c.Icon,
                 c.SortOrder,
-                SubCategories = c.SubCategories.Where(s => !s.IsArchived).OrderBy(s => s.SortOrder).Select(s => new { s.Description, s.Type }).ToList(),
+                SubCategories = c.SubCategories.Where(s => !s.IsArchived).OrderBy(s => s.SortOrder).Select(s => new NewEnvelope(s.Description, s.Type, s.Icon)).ToList(),
             })
             .ToListAsync(cancellationToken);
         foreach (var category in categories.Where(c => c.SubCategories.Count > 0))
         {
-            db.Categories.Add(Category.Create(budget, category.Description, category.SortOrder, category.SubCategories.Select(s => (s.Description, s.Type))));
+            db.Categories.Add(Category.Create(budget, category.Description, category.Icon, category.SortOrder, category.SubCategories));
         }
 
         return Result.Ok();

@@ -8,8 +8,8 @@ using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Categories.ChangeSubCategory;
 
-/// <summary>Absent or null keeps the value. <see cref="CategoryId"/> moves it to another category of the same budget (UC-011 A5).</summary>
-public sealed record ChangeSubCategoryInput(int SubCategoryId, string? Description, int? SortOrder, string? Type, bool? Archived, int? CategoryId, string? IfMatch);
+/// <summary>Absent or null keeps the value; a blank <see cref="Icon"/> takes it away. <see cref="CategoryId"/> moves it to another category of the same budget (UC-011 A5).</summary>
+public sealed record ChangeSubCategoryInput(int SubCategoryId, string? Description, int? SortOrder, string? Type, bool? Archived, int? CategoryId, string? IfMatch, string? Icon = null);
 
 /// <summary>UC-011, UC-012: rename, reorder, classify, move, archive or unarchive an envelope. None of it changes a balance.</summary>
 public sealed class ChangeSubCategoryService(TakamuraDbContext db, BudgetAccess access, BalanceCalculator balances, TimeProvider time)
@@ -17,7 +17,7 @@ public sealed class ChangeSubCategoryService(TakamuraDbContext db, BudgetAccess 
     public async Task<Result<SubCategoryNode>> Handle(ChangeSubCategoryInput input, CancellationToken cancellationToken)
     {
         var type = input.Type is null ? Result.Ok<SubCategoryType?>(null) : SubCategoryTypes.ParseRequired(input.Type).Map(t => (SubCategoryType?)t);
-        var errors = CategoryRules.Validate(input.Description, input.SortOrder).Concat(type.Errors.Select(e => e.Message)).ToList();
+        var errors = CategoryRules.Validate(input.Description, input.SortOrder, input.Icon).Concat(type.Errors.Select(e => e.Message)).ToList();
         if (errors.Count > 0)
         {
             return Result.Fail(errors);
@@ -39,6 +39,7 @@ public sealed class ChangeSubCategoryService(TakamuraDbContext db, BudgetAccess 
             return named;
         }
 
+        subCategory.Picture(CategoryRules.Icon(subCategory.Icon, input.Icon));
         var classified = await Classify(subCategory, type, cancellationToken);
         return classified.IsSuccess ? await Mark(subCategory, budgetId, input.Archived, cancellationToken) : classified;
     }
