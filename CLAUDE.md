@@ -57,18 +57,20 @@ SQL Server runs in Docker for development and smoke tests; nothing touches Azure
 
 ```bash
 colima start --vm-type vz --vz-rosetta              # Apple Silicon: SQL Server is x86-only and needs Rosetta
-docker start takamura-sql                           # mcr.microsoft.com/mssql/server:2022-latest on port 1433
+docker start takamura-sql-pruebas                   # test database: mssql/server:2022-latest on port 1434, volume takamura-pruebas-data
+docker start takamura-sql                           # previous container, port 1433
 set -a; . ./.env; set +a                            # .env (gitignored): local SA password and connection-string env vars
 ```
 
-- **`TakamuraNekotaCamp`** is NekotaCamp's database: created empty on 2026-12-13, schema only from this repo's migrations. `.env` must point `TakamuraConnectionString` at it.
-- **`Takamura`** in the same container is the previous version's database with mock data. Don't use it and don't change it.
-- Tests never use this container: Testcontainers starts a throwaway SQL Server per test run.
+- **`TakamuraPruebas`** (container `takamura-sql-pruebas`, port 1434) is the local test database: the API and `dotnet ef` use it (`.env` points `TakamuraConnectionString` and `ConnectionStrings__TakamuraConnectionString` at it). Its data lives in the named volume `takamura-pruebas-data` and survives restarts and removing the container; it is seeded with test budgets and is where records created through the API are kept. Never delete the volume without the user asking. `artifacts/seed/seed.py` (local only, gitignored: it carries the owner's real 2026 bills) recreates the three seeded budgets through the API on an empty database and skips any that exist.
+- **`TakamuraNekotaCamp`** (container `takamura-sql`, port 1433) was NekotaCamp's first local database, used for smoke tests until 2026-12-22. `.env` keeps its string as `TakamuraNekotaCampConnectionString`.
+- **`Takamura`** in `takamura-sql` is the previous version's database with mock data. Don't use it and don't change it.
+- Tests never use these containers: Testcontainers starts a throwaway SQL Server per test run.
 
 ## Config & secrets
 
 - API connection string key: `ConnectionStrings:TakamuraConnectionString`. Locally in `src/Takamura.API/appsettings.Development.json` (gitignored). Never print, copy, or commit it.
-- **Databases (DEC-011, DEC-014):** NekotaCamp starts on a **new, empty database** with no data migrated; the first budget month is January 2027. For now it is the local `TakamuraNekotaCamp`; its Azure sibling comes later. The **previous Azure database must never be touched**, and the current `appsettings.Development.json` still points at it: point it at the local database (or remove it) before running the API.
+- **Databases (DEC-011, DEC-014):** NekotaCamp starts on a **new, empty database** with no data migrated; the first budget month is January 2027. For now it is the local `TakamuraPruebas`; its Azure sibling comes later. The **previous Azure database must never be touched**. `appsettings.Development.json` holds no connection string any more: the API takes it from `.env`, so load `.env` before `dotnet run`.
 - The `develop` branch still has the previous version's deploy workflow. Don't push to `develop`/`master` without the user asking.
 
 ## Working agreements for Claude
