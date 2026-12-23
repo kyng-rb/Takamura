@@ -1,0 +1,2 @@
+.line { flex: 1; display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 12px; }
+.boxed { display: flex; align-items: flex-end; gap: 6px; padding: 14px; border-radius: 16px; background: var(--surface); }
