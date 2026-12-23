@@ -12,7 +12,7 @@ export type BudgetView = {
   canWrite: boolean;
   isOwner: boolean;
   tree: Schemas['CategoryNode'][];
-  /** Every subcategory by id, with its category and the colour position it shares with it. */
+  /** Every subcategory by id, with its category and the color position it shares with it. */
   envelopes: Map<number, EnvelopeInfo>;
   /** Opens the bill form: empty, or on a bill already recorded. */
   openBill: (billId?: number) => void;

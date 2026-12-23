@@ -3,7 +3,7 @@ import { createElement, type CSSProperties } from 'react';
 import { ENVELOPE_COLORS } from '../theme/palettes';
 import { findIcon } from './icons';
 
-/** The colours of a category by its position in the tree. */
+/** The colors of a category by its position in the tree. */
 export const envelopeColors = (position: number) =>
   ({ '--ground': `var(--envelope-${position % ENVELOPE_COLORS})`, '--flap': `var(--flap-${position % ENVELOPE_COLORS})` }) as CSSProperties;
 

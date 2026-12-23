@@ -73,6 +73,7 @@ export function Shell({ view, children }: { view: BudgetView | null; children: R
       <header className="band">
         <div className="top">
           <Link to="/" className="brand">Takamura</Link>
+          {view && <span className="budget-name">{view.budget.title}</span>}
           <span className="spacer" />
           {view && (
             <nav className="nav" aria-label="Main">

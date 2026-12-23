@@ -37,7 +37,8 @@ export function MonthPage() {
   const part = overview.data?.month;
   const report = balances.data?.months[0];
   const all = report?.categories.flatMap((category) => category.subCategories) ?? [];
-  const canAssign = canWrite && part?.state === 'Open';
+  // A closed month still moves money between envelopes, as long as its total stays the same (DEC-020).
+  const canAssign = canWrite && part !== undefined && part.state !== 'NotSet';
   const filled = part && part.monthBudget > 0 ? Math.min(100, (part.allocated / part.monthBudget) * 100) : 0;
 
   return (
@@ -57,7 +58,7 @@ export function MonthPage() {
           )}
           {canWrite && part && (
             <div className="row" style={{ marginTop: 6 }}>
-              {canAssign && <Button onClick={() => setOpen({ form: 'assign' })}>Assign money</Button>}
+              {canAssign && <Button onClick={() => setOpen({ form: 'assign' })}>{part.state === 'Closed' ? 'Move money' : 'Assign money'}</Button>}
               {part.state !== 'Closed' && (
                 <Button variant={canAssign ? 'subtle' : 'filled'} onClick={() => setOpen({ form: 'budget' })}>{part.state === 'NotSet' ? 'Set month budget' : 'Change budget'}</Button>
               )}
@@ -186,7 +187,7 @@ function MonthActions({ part }: { part: Schemas['MonthPart'] }) {
         <ConfirmButton
           tone="solid"
           title={`Close ${formatMonth(month)}?`}
-          body={`${part.leftToAssign === 0 ? '' : `First assign the ${formatMoney(part.leftToAssign)} left: a month closes with its whole budget assigned. `}Its budget and assignments can't change while it is closed. You can reopen it.`}
+          body={`${part.leftToAssign === 0 ? '' : `First assign the ${formatMoney(part.leftToAssign)} left: a month closes with its whole budget assigned. `}While it is closed its budget can't change, but money can still move between envelopes. You can reopen it.`}
           confirm="Close month"
           onConfirm={() => closeMonth.mutate(undefined)}
           loading={closeMonth.isPending}

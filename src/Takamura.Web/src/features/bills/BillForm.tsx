@@ -14,7 +14,7 @@ import { BillLines, emptyLine, toDrafts, toLineInputs, totalOf } from './BillLin
 
 export const currencies = [{ value: 'USD', label: 'Dollars' }, { value: 'NIO', label: 'Córdobas' }];
 
-/** Records a bill, or corrects one already recorded (UC-024, UC-027). */
+/** Records a bill, or corrects one already recorded (UC-025, UC-026). */
 export function BillForm({ billId, onClose }: { billId?: number; onClose: () => void }) {
   const bill = useQuery({ ...queries.bill(billId ?? 0), enabled: billId !== undefined });
   if (billId === undefined) return <Form onClose={onClose} />;

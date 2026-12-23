@@ -48,7 +48,7 @@ describe.each(palettes.map((palette) => [palette.name, palette] as const))('%s',
     expect(contrast(palette.colors.border, palette.colors.bg)).toBeGreaterThanOrEqual(3);
   });
 
-  it('has a colour for every category position', () => {
+  it('has a color for every category position', () => {
     expect(palette.envelopes).toHaveLength(ENVELOPE_COLORS);
   });
 });

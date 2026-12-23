@@ -14,7 +14,7 @@ export function SettingsPage() {
   const me = useQuery(queries.me());
   return (
     <Page title="Settings">
-      <Colours />
+      <Colors />
       <section className="stack" aria-label="Profile" style={{ maxWidth: 520 }}>
         <h2 className="section-title">Profile</h2>
         <Loaded query={me}>{(data) => <NameForm key={data.rowVersion} me={data} />}</Loaded>
@@ -24,12 +24,12 @@ export function SettingsPage() {
   );
 }
 
-/** The colour profile of this device. */
-function Colours() {
+/** The color profile of this device. */
+function Colors() {
   const { choice, choose } = useThemeChoice();
   const known = palettes.some((palette) => palette.id === choice) ? choice : SYSTEM;
   return (
-    <Radio.Group value={known} onChange={choose} label="Colour profile" description="Kept on this device." styles={{ label: { fontSize: 20, fontWeight: 700 } }}>
+    <Radio.Group value={known} onChange={choose} label="Color profile" description="Kept on this device." styles={{ label: { fontSize: 20, fontWeight: 700 } }}>
       <div className={classes.palettes}>
         <Option id={SYSTEM} name="Match my device" note="Cobalt by day, Midnight when the device is dark" samples={[resolvePalette(SYSTEM, false), resolvePalette(SYSTEM, true)]} />
         {palettes.map((palette) => (

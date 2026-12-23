@@ -26,7 +26,7 @@ export function CategoriesPage() {
   const visible = <T extends { archived: boolean }>(rows: T[]) => rows.filter((row) => withArchived || !row.archived);
 
   return (
-    <Page name={`Categories, ${budget.title}`} title="Categories" lead="Each subcategory is an envelope. Give them a name and an icon you recognise at a glance.">
+    <Page name={`Categories, ${budget.title}`} title="Categories" lead="Each subcategory is an envelope. Give them a name and an icon you recognize at a glance.">
       <div className="row between">
         {canWrite && <Button leftSection={<PlusIcon weight="bold" aria-hidden />} onClick={() => setOpen({ form: 'new' })}>New category</Button>}
         {hasArchived && <Switch label="Show archived" checked={withArchived} onChange={(event) => setWithArchived(event.currentTarget.checked)} />}

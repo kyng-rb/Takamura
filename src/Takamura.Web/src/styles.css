@@ -16,6 +16,7 @@ a { color: inherit; }
 .band { background: var(--header); color: var(--on-header); padding-inline: clamp(16px, 4vw, 48px); }
 .top { display: flex; align-items: center; gap: 12px 24px; padding-block: 16px; }
 .brand { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; text-decoration: none; }
+.budget-name { min-width: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--on-header-muted); }
 .nav { display: flex; gap: 2px; flex: 1; }
 .nav a, .nav button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 15px; border: 0; border-radius: 99px; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
 .nav a:hover, .nav button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
@@ -66,7 +67,7 @@ a { color: inherit; }
   .table.cards td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 14px; text-align: left; flex: none; }
 }
 
-.envelopes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(212px, 100%), 1fr)); gap: 12px; }
+.envelopes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(212px, calc(50% - 6px)), 1fr)); gap: 12px; }
 .envelope { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 9px; width: 100%; min-height: 166px; padding: 46px 16px 16px; border: 0; border-radius: 6px 6px 16px 16px; overflow: hidden; background: var(--ground); color: var(--ink); font: inherit; text-align: left; transition: transform 0.15s ease; }
 button.envelope { cursor: pointer; }
 button.envelope:hover { transform: translateY(-3px); }
@@ -97,3 +98,9 @@ button.envelope:hover .flap { transform: scaleY(1.18); }
 .link-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; min-height: 28px; }
 .link-button:hover { text-decoration-color: currentColor; }
 .category-columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 16px; align-items: start; }
+
+.table .number a { display: inline-block; padding-block: 5px; }
+.paid { display: block; font-weight: 400; }
+.mantine-ActionIcon-root:disabled { background: none; border-color: transparent; opacity: 0.35; color: inherit; }
+@media (max-width: 480px) { .envelope { padding-inline: 13px; } .envelope .amount { font-size: 22px; } }
+@media (max-width: 860px) { .mantine-Notifications-root[data-position^='bottom'] { bottom: 92px; } }

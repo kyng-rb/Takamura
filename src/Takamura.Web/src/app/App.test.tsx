@@ -6,6 +6,7 @@ it('shows my budgets and opens one', async () => {
   const { user } = renderApp('/');
   await user.click(await screen.findByRole('link', { name: /Casa 2027/ }));
   expect(await screen.findByRole('heading', { level: 1, name: /left to assign/ })).toBeInTheDocument();
+  expect(screen.getByRole('banner')).toHaveTextContent('Casa 2027');
 });
 
 it('asks to sign in again when the API no longer accepts the token', async () => {
@@ -27,7 +28,7 @@ it('hides what a viewer cannot do', async () => {
   for (const name of ['Add bill', 'Assign money', 'Close month', 'Cover it']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
 });
 
-it('changes the colour profile and remembers it', async () => {
+it('changes the color profile and remembers it', async () => {
   const { user } = renderApp('/settings');
   await user.click(await screen.findByRole('radio', { name: /Pine/ }));
   expect(document.documentElement).toHaveAttribute('data-palette', 'pine');

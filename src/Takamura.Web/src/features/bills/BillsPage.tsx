@@ -17,7 +17,7 @@ import { Pager } from '../../ui/Pager';
 
 const route = getRouteApi('/budgets/$budgetId/bills');
 
-/** The bills of the month, or of every month, with filters kept in the address (UC-025). */
+/** The bills of the month, or of every month, with filters kept in the address (UC-029). */
 export function BillsPage() {
   const { budgetId, budget, month, tree, canWrite, openBill } = useBudget();
   const filters = route.useSearch();
@@ -82,7 +82,7 @@ function Table({ items, onOpen, inPart }: { items: Schemas['BillListItem'][]; on
             <th scope="col">Merchant</th>
             <th scope="col">Date</th>
             <th scope="col">Description</th>
-            <th scope="col">Paid</th>
+            <th scope="col">Recorded by</th>
             <th scope="col" className="number">Amount</th>
           </tr>
         </thead>
@@ -94,14 +94,10 @@ function Table({ items, onOpen, inPart }: { items: Schemas['BillListItem'][]; on
               </th>
               <td data-label="Date" style={{ whiteSpace: 'nowrap' }}>{formatDate(bill.date)}</td>
               <td data-label="Description">{bill.description}</td>
-              <td data-label="Paid" className="muted small">
-                <span>
-                  {formatMoney(bill.originalTotal, bill.originalCurrency)}
-                  {bill.createdBy && ` by ${bill.createdBy.displayName}`}
-                </span>
-              </td>
+              <td data-label="Recorded by">{bill.createdBy?.displayName ?? 'Someone who left'}</td>
               <td data-label="Amount" className="number">
                 {bill.missingRate ? <span className="badge" data-tone="danger">No rate</span> : <strong>{formatMoney((inPart ? bill.amount : bill.total) ?? 0)}</strong>}
+                {bill.originalCurrency !== 'USD' && <span className="muted small paid"> {formatMoney(bill.originalTotal, bill.originalCurrency)}</span>}
               </td>
             </tr>
           ))}

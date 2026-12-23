@@ -5,7 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 
 type PageProps = { title: string; lead?: ReactNode; above?: ReactNode; aside?: ReactNode; children: ReactNode; name?: string };
 
-/** A screen: the coloured field with its title and main figures, then its content. */
+/** A screen: the colored field with its title and main figures, then its content. */
 export function Page({ title, lead, above, aside, children, name = title }: PageProps) {
   useEffect(() => {
     document.title = `${name} · Takamura`;

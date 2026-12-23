@@ -84,10 +84,12 @@ it('closes the month only after asking, with its version', async () => {
   await waitFor(() => expect(writes()[0]).toMatchObject({ path: '/months/70/close', ifMatch: '"m70"' }));
 });
 
-it('only offers to reopen a closed month', async () => {
+it('lets a closed month move money but not change its budget (DEC-020)', async () => {
   renderApp(at, { 'GET /budgets/7/months': { ...month, month: { ...month.month, state: 'Closed', closedAt: '2027-03-01T10:00:00Z' } } });
   expect(await screen.findByRole('button', { name: 'Reopen month' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Assign money' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Move money' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Cover it' })).toBeInTheDocument();
+  for (const name of ['Change budget', 'Close month', /^Copy/]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
 });
 
 it('lists the health checks that need attention', async () => {
