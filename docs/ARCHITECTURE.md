@@ -11,6 +11,7 @@ src/
   Takamura.sln
   Takamura.Application/          # All logic and infrastructure: features, entities, EF Core, database
   Takamura.API/                  # Presentation only: HTTP endpoints over Application
+  Takamura.Web/                  # The web client: React and TypeScript, not part of the solution
   Takamura.Application.Tests/    # Tests of the actions, mirroring Application's folders
   Takamura.API.Tests/            # Tests through HTTP: the real API in memory over a Testcontainers SQL Server
   Directory.Build.props          # Settings every project shares: net11.0, nullable, warnings as errors, analyzers
@@ -18,7 +19,7 @@ src/
 
 - **Application** owns the business rules, the entities, the `DbContext`, migrations and every other piece of infrastructure.
 - **API** references Application. It binds requests, applies authorization, calls the action and maps the result to HTTP. It holds no business rules and never touches the `DbContext`.
-- **Web** is out of scope for now.
+- **Web** is a separate npm project that only talks to the API over HTTP. It holds no business rules: the API validates and computes, and the client shows its answers, errors and warnings. See [Web client](#web-client).
 
 ## Features
 
@@ -148,3 +149,27 @@ Every feature maps under the `api` group (`Map<Feature>(this IEndpointRouteBuild
 ## Adding to the architecture
 
 Every new feature, entity, column or endpoint traces to a use case (`UC-NNN`) or requirement (`NFR-...`) in `docs/offline/`. Change this file when the architecture changes, in the same commit.
+
+## Web client
+
+```
+Takamura.Web/
+  scripts/                       # dev-token.mjs (local sign-in), api-types.mjs (types from the OpenAPI document)
+  src/
+    api/                         # schema.ts (generated, never edited), client.ts, queries.ts (every read, and useWrite)
+    app/                         # router, shell, and what every screen of a budget shares (useBudget)
+    auth/                        # where the token comes from; MSAL will replace only session.ts
+    features/<feature>/          # one directory per area, like the API: its pages, forms and tests
+    lib/                         # money and months, pure
+    theme/                       # color profiles and their contrast test
+    ui/                          # pieces more than one feature uses
+    test/                        # mounts the whole app against a fake API
+```
+
+- **Types** come from the API: after changing an endpoint, run `npm run api:types`. Nothing is typed by hand twice.
+- **Writes** go through `useWrite`, which refreshes every read (balances depend on everything) and shows the API's warnings. A change sends the `rowVersion` it was made from with `ifMatch`.
+- **The address** holds what a person would share or reload: the budget, the month, the filters of the bills.
+- **Colors** are only the CSS variables of `theme/palettes.ts`. A new profile is one more entry there, and its test demands WCAG AA contrast.
+- **Icons**: the API keeps a key (`shopping-cart`); `ui/icons.ts` lists the ones the app can draw, and draws a neutral one for any other.
+- **Tests** render the app at an address and check what a person sees and what is sent, not components on their own.
+- The browser only talks to its own origin, which forwards `/api`: Vite does it locally, and CORS stays closed.

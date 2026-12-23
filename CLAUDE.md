@@ -12,7 +12,7 @@ Vertical slice architecture: one directory per feature (`Features/Bills/`), one 
 
 The branch `NekotaCamp` starts the implementation over: `src/Takamura.sln` is empty and projects are added as they are built.
 
-Stack: .NET 11 (the latest stable release), C# with `Nullable` + `ImplicitUsings`, EF Core 11 SqlServer, FluentResults. Tests: xUnit and Testcontainers (SQL Server in Docker).
+Stack: .NET 11 (the latest stable release), C# with `Nullable` + `ImplicitUsings`, EF Core 11 SqlServer, FluentResults. Tests: xUnit and Testcontainers (SQL Server in Docker). Web client: React 19, TypeScript, Vite, Mantine, TanStack Query and Router, Vitest.
 
 **Local first (DEC-014):** everything runs locally (SQL Server in Docker) until the whole application works; Azure comes after. NekotaCamp will get its own Azure app, so the branch has no deploy workflow.
 
@@ -22,6 +22,8 @@ Stack: .NET 11 (the latest stable release), C# with `Nullable` + `ImplicitUsings
 dotnet build src/Takamura.sln                         # every project in the solution
 dotnet test src/Takamura.sln                          # every test project
 dotnet run --project src/Takamura.API --launch-profile http   # http://localhost:5240  (docs: /scalar/v1, spec: /openapi/v1.json, health: /health)
+(cd src/Takamura.Web && npm run dev)                   # web client on http://localhost:5173, forwards /api to :5240
+(cd src/Takamura.Web && npm run check)                 # web client: types, lint, tests and build
 scripts/quality.sh                                    # the three quality gates below (or: crap | dry | mutate)
 ```
 
@@ -39,7 +41,9 @@ Local token (UC-001, DEC-003): the API reads tokens like Entra's, and locally `d
 dotnet user-jwts create --project src/Takamura.API --name <subject> --scope access_as_user --claim email=<allowed email> --output token
 ```
 
-"Verify" means: the solution builds with no new warnings, every test passes (integration tests start their own SQL Server with Testcontainers, so Docker must be running), and, when behaviour changed, a smoke test against the local database below.
+"Verify" means: the solution builds with no new warnings, `npm run check` passes when the web client changed, every test passes (integration tests start their own SQL Server with Testcontainers, so Docker must be running), and, when behaviour changed, a smoke test against the local database below.
+
+Web client (`src/Takamura.Web`, DEC-024; layout and rules in `docs/ARCHITECTURE.md`): run `npm ci` once. After changing an endpoint, run `npm run api:types` with the API running. `npm run token -- <subject> <allowed email>` signs a local token into `.env.local` (gitignored) so `npm run dev` starts signed in; `TAKAMURA_API=<url>` in the same file points it at another API.
 
 ### Quality gates (ub-mode in .NET)
 

@@ -35,3 +35,19 @@ jobs:
         with:
           name: quality-reports
           path: artifacts/quality
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/Takamura.Web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/Takamura.Web/package-lock.json
+      - run: npm ci
+      - name: Types, lint, tests and build
+        run: npm run check
