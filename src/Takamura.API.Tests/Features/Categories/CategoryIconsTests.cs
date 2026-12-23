@@ -63,6 +63,20 @@ public sealed class CategoryIconsTests(SqlServerFixture sql) : IDisposable
     }
 
     [Fact]
+    public async Task An_icon_has_at_most_50_characters()
+    {
+        var (client, budget) = await Arrange();
+        var category = await Create(client, budget);
+        var longest = new string('a', 50);
+
+        var added = await Read(await client.PostAsJsonAsync(Uri($"categories/{Id(category)}/subcategories"), new { description = "Agua", icon = longest }));
+
+        Assert.Equal(longest, Icon(added));
+        await ProblemAssert.Is(
+            await client.PostAsJsonAsync(Uri($"categories/{Id(category)}/subcategories"), new { description = "Otra", icon = longest + "a" }), HttpStatusCode.BadRequest, "Icon must be at most 50 characters");
+    }
+
+    [Fact]
     public async Task Copying_categories_to_a_new_budget_copies_their_icons()
     {
         var (client, budget) = await Arrange();
