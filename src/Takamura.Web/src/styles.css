@@ -1,6 +1,7 @@
 :root { color-scheme: light; }
 :root[data-mantine-color-scheme='dark'] { color-scheme: dark; }
 *, *::before, *::after { box-sizing: border-box; }
+#root { display: flex; flex-direction: column; min-height: 100dvh; }
 body { background: var(--bg); color: var(--ink); font-variant-numeric: tabular-nums; }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
@@ -30,11 +31,13 @@ a { color: inherit; }
 .stats dd { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
 .stats small { display: block; font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--on-header-muted); }
 
-.page { padding: 28px clamp(16px, 4vw, 48px) 56px; display: flex; flex-direction: column; gap: 28px; }
+.page { flex: 1; padding: 28px clamp(16px, 4vw, 48px) 56px; display: flex; flex-direction: column; gap: 28px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .between { justify-content: space-between; }
 .stack { display: flex; flex-direction: column; gap: 14px; }
 .grow { flex: 1; min-width: 0; }
+/* Takes the height that is left on the screen, when every box around it does too. */
+.fill { flex: 1; display: flex; flex-direction: column; }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
 .danger { color: var(--danger); }

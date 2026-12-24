@@ -16,13 +16,13 @@ export function ReportsPage() {
   const { budget, month } = useBudget();
   return (
     <Page name={`Reports, ${budget.title}`} title="Reports" above={<MonthSwitcher />} lead={`Up to ${formatMonth(month)}.`}>
-      <Tabs value={tab} onChange={(to) => void navigate({ search: (previous) => ({ ...previous, tab: to === 'year' ? 'year' : undefined }), replace: true })} keepMounted={false} color="var(--ink)">
+      <Tabs value={tab} onChange={(to) => void navigate({ search: (previous) => ({ ...previous, tab: to === 'year' ? 'year' : undefined }), replace: true })} keepMounted={false} className="fill" color="var(--ink)">
         <Tabs.List mb={24}>
           <Tabs.Tab value="months" fz={16} fw={600}>Compare months</Tabs.Tab>
           <Tabs.Tab value="year" fz={16} fw={600}>Year to date</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="months"><MonthComparison /></Tabs.Panel>
-        <Tabs.Panel value="year"><YearToDate /></Tabs.Panel>
+        <Tabs.Panel value="year" className="fill"><YearToDate /></Tabs.Panel>
       </Tabs>
     </Page>
   );

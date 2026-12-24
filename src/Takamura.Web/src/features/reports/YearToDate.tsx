@@ -52,7 +52,7 @@ export function YearToDate() {
         if (data.categories.length === 0) return <Empty title="No envelopes yet" />;
         const allCollapsed = data.categories.every((category) => collapsed.has(category.categoryId));
         return (
-        <div className="stack">
+        <div className="stack fill">
           <p>
             In {data.year}, {formatMoney(data.poolInYtd)} came into the pool and {formatMoney(data.poolOutYtd)} went out. The months took {formatMoney(data.monthBudgetYtd)}, and {formatMoney(data.poolAtEnd)} is left in it.
           </p>

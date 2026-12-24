@@ -13,7 +13,7 @@ type Props = {
   line?: string;
   /** A table next to it has every figure, so screen readers skip it. */
   decorative?: boolean;
-  /** Room for names, with each amount under its own; narrow screens scroll sideways. */
+  /** The whole screen for it: names and amounts under each bar, and all the height left. Narrow screens scroll sideways. */
   wide?: boolean;
 };
 
@@ -22,14 +22,14 @@ export function SpendingChart({ bars, range, line = 'Assigned', decorative, wide
   const top = Math.max(1, ...bars.flatMap((bar) => [bar.spent, bar.assigned]));
   const height = (amount: number) => `${(Math.max(0, amount) / top) * 100}%`;
   return (
-    <figure className={classes.figure} aria-hidden={decorative}>
+    <figure className={wide ? `${classes.figure} fill` : classes.figure} aria-hidden={decorative}>
       <figcaption className="row small">
         <span className={classes.key}><i className={classes.good} /> Going well</span>
         <span className={classes.key}><i className={classes.onTarget} /> On target{range > 0 && ` (within ${range}%)`}</span>
         <span className={classes.key}><i className={classes.bad} /> Needs attention</span>
         <span className={classes.key}><i className={classes.assignedKey} /> {line}</span>
       </figcaption>
-      <div className={wide ? classes.scroll : undefined} {...(wide && { tabIndex: 0, role: 'region', 'aria-label': 'Spending chart' })}>
+      <div className={wide ? `${classes.scroll} fill` : undefined} {...(wide && { tabIndex: 0, role: 'region', 'aria-label': 'Spending chart' })}>
         <div className={classes.chart}>
           {bars.map((bar) => {
             const { key, label, title, spent, assigned } = bar;
@@ -45,9 +45,10 @@ export function SpendingChart({ bars, range, line = 'Assigned', decorative, wide
                     </div>
                     {assigned > 0 && <span className={classes.assigned} style={{ bottom: height(assigned) }} />}
                   </div>
-                  <span className="muted small">{label}</span>
+                  <span className={wide ? classes.name : 'muted small'}>{label}</span>
                   {/* The dot shows the color of bars too short to see. */}
-                  {wide && <span className={`small ${classes.key}`}>{tone && <i className={classes[tone]} />}{formatMoney(spent)}</span>}
+                  {wide && <span className={classes.key}>{tone && <i className={classes[tone]} />}{formatMoney(spent)}</span>}
+                  {wide && <span className="muted small">of {formatMoney(assigned)}</span>}
                 </div>
               </Tooltip>
             );
