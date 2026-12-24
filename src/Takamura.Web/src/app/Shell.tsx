@@ -30,8 +30,9 @@ const everywhere = [
   { label: 'Settings', icon: GearSixIcon, to: '/settings' },
 ] satisfies Item[];
 
+/** The month goes along on its own (see the router); filters and tabs stay on their screen. */
 function useTarget(view: BudgetView | null) {
-  return (item: Item) => ({ to: item.to, params: view ? { budgetId: String(view.budgetId) } : {}, search: true }) as LinkProps;
+  return (item: Item) => ({ to: item.to, params: view ? { budgetId: String(view.budgetId) } : {}, search: {} }) as LinkProps;
 }
 
 function MoreMenu({ view, children, phone }: { view: BudgetView | null; children: ReactNode; phone?: boolean }) {

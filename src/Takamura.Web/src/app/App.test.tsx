@@ -2,10 +2,18 @@ import { screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { renderApp, status, budget } from '../test/render';
 
-it('shows my budgets and opens one', async () => {
-  const { user } = renderApp('/');
+const none = { carriedIntoYear: 0, assignedYtd: 0, spentYtd: 0, availableAtEnd: 0 };
+const yearToDate = {
+  currency: 'USD', year: 2027, throughMonth: 2, byType: [], totals: none, poolInYtd: 0, poolOutYtd: 0, monthBudgetYtd: 0, poolAtEnd: 0,
+  categories: [{ categoryId: 1, category: 'Vivienda', subtotal: none, subCategories: [] }],
+};
+
+it('opens a budget on its year to date', async () => {
+  const { user } = renderApp('/', { 'GET /budgets/7/year-to-date': yearToDate });
   await user.click(await screen.findByRole('link', { name: /Casa 2027/ }));
-  expect(await screen.findByRole('heading', { level: 1, name: /left to assign/ })).toBeInTheDocument();
+  expect(await screen.findByRole('tab', { name: 'Year to date' })).toHaveAttribute('aria-selected', 'true');
+  expect(await screen.findByRole('region', { name: 'Year to date by envelope' })).toBeInTheDocument();
+  expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Month' })).toHaveAttribute('href', '/budgets/7');
   expect(screen.getByRole('banner')).toHaveTextContent('Casa 2027');
 });
 

@@ -5,6 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { api, ifMatch, read, type Schemas } from '../../api/client';
 import { queries, useWrite } from '../../api/queries';
+import { openBudget } from '../../app/open-budget';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { FormModal } from '../../ui/FormModal';
 import { Empty, Loaded, Page } from '../../ui/Page';
@@ -30,7 +31,7 @@ export function BudgetsPage() {
             <ul className="envelopes">
               {list.map((budget, index) => (
                 <li key={budget.id} style={{ position: 'relative' }}>
-                  <Link to="/budgets/$budgetId" params={{ budgetId: String(budget.id) }} className="envelope" style={{ ...envelopeColors(index), textDecoration: 'none' }}>
+                  <Link {...openBudget(budget.id)} className="envelope" style={{ ...envelopeColors(index), textDecoration: 'none' }}>
                     <svg className="flap" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden><path d="M0 0h100L54 18.5q-4 2.5-8 0z" /></svg>
                     <span className="amount" style={{ overflowWrap: 'anywhere', paddingRight: budget.role === 'Owner' ? 36 : 0 }}>{budget.title}</span>
                     <span className="soft">{budget.role === 'Owner' ? 'Yours' : `${budget.role}, from ${budget.ownerDisplayName}`}{budget.archived && ' · Archived'}</span>

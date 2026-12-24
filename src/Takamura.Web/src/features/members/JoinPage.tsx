@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { api, read } from '../../api/client';
 import { useWrite } from '../../api/queries';
+import { openBudget } from '../../app/open-budget';
 import { FormErrors } from '../../ui/FormModal';
 import { Page } from '../../ui/Page';
 
@@ -27,7 +28,7 @@ export function JoinPage() {
   const accept = useWrite(() => read(api.POST('/api/invitations/accept', { body: { token } })), {
     quiet: true,
     done: 'You joined the budget',
-    onDone: (joined) => void navigate({ to: '/budgets/$budgetId', params: { budgetId: String(joined.budgetId) } }),
+    onDone: (joined) => void navigate(openBudget(joined.budgetId)),
   });
   const decline = useWrite(() => read(api.POST('/api/invitations/decline', { body: { token } })), { quiet: true, done: 'Invitation declined', onDone: () => void navigate({ to: '/' }) });
   const error = accept.error ?? decline.error;

@@ -56,7 +56,14 @@ const bills = createRoute({
 });
 const pool = createRoute({ getParentRoute: () => budget, path: '/pool', component: lazyRouteComponent(() => import('../features/pool/PoolPage'), 'PoolPage') });
 const funds = createRoute({ getParentRoute: () => budget, path: '/funds', component: lazyRouteComponent(() => import('../features/funds/FundsPage'), 'FundsPage') });
-const reports = createRoute({ getParentRoute: () => budget, path: '/reports', component: lazyRouteComponent(() => import('../features/reports/ReportsPage'), 'ReportsPage') });
+export type ReportsSearch = BudgetSearch & { tab?: 'year' };
+const reports = createRoute({
+  getParentRoute: () => budget,
+  path: '/reports',
+  // Comparing months is the tab without a name in the address.
+  validateSearch: (search: Record<string, unknown>): ReportsSearch => ({ tab: search.tab === 'year' ? 'year' : undefined }),
+  component: lazyRouteComponent(() => import('../features/reports/ReportsPage'), 'ReportsPage'),
+});
 const categories = createRoute({ getParentRoute: () => budget, path: '/categories', component: lazyRouteComponent(() => import('../features/categories/CategoriesPage'), 'CategoriesPage') });
 const schedules = createRoute({ getParentRoute: () => budget, path: '/schedules', component: lazyRouteComponent(() => import('../features/schedules/SchedulesPage'), 'SchedulesPage') });
 const members = createRoute({ getParentRoute: () => budget, path: '/members', component: lazyRouteComponent(() => import('../features/members/MembersPage'), 'MembersPage') });
