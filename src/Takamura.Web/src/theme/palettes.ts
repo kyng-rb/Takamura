@@ -18,6 +18,9 @@ export type PaletteColors = {
   danger: string;
   onDanger: string;
   dangerBg: string;
+  /** Chart fills: money spent within what was assigned, and past it. */
+  within: string;
+  over: string;
   envelopeMuted: string;
   /** The empty part of a level bar on an envelope. */
   track: string;
@@ -50,6 +53,7 @@ const cobalt: Palette = {
   colors: {
     bg: '#ffffff', surface: '#f3f5fc', ink: '#141c4a', muted: '#4b5380', line: '#d5d9ec', border: '#7c84b0',
     header: '#1f3fd0', onHeader: '#ffffff', onHeaderMuted: '#dfe6ff', accent: '#ffd84d', onAccent: '#141c4a',
+    within: '#2b9a5b', over: '#b3202c',
     danger: '#a3131f', onDanger: '#ffffff', dangerBg: '#fde4e4', envelopeMuted: '#333b69', track: 'rgb(255 255 255 / 75%)',
   },
   envelopes: pastels,
@@ -62,6 +66,7 @@ const midnight: Palette = {
   colors: {
     bg: '#14162a', surface: '#1f2240', ink: '#eef0ff', muted: '#b5bbde', line: '#353a61', border: '#7a82b4',
     header: '#1c2f94', onHeader: '#ffffff', onHeaderMuted: '#cfd8ff', accent: '#ffd84d', onAccent: '#141c4a',
+    within: '#5fc792', over: '#e5555f',
     danger: '#ffa9ad', onDanger: '#3d0a10', dangerBg: '#4a1f2d', envelopeMuted: '#d3d8f2', track: 'rgb(0 0 0 / 35%)',
   },
   envelopes: [
@@ -83,6 +88,7 @@ const pine: Palette = {
   colors: {
     bg: '#10231e', surface: '#1b362f', ink: '#eef3ea', muted: '#bfcfc5', line: '#35564c', border: '#7d9a8f',
     header: '#1f4a3d', onHeader: '#eef3ea', onHeaderMuted: '#c9dacf', accent: '#ff8f6b', onAccent: '#10231e',
+    within: '#6fcf97', over: '#e8604f',
     danger: '#ffb39a', onDanger: '#3b1206', dangerBg: '#4b2a20', envelopeMuted: '#d5e0d6', track: 'rgb(0 0 0 / 32%)',
   },
   envelopes: [
@@ -104,6 +110,7 @@ const sunset: Palette = {
   colors: {
     bg: '#ffffff', surface: '#fbf1f3', ink: '#3b1230', muted: '#75485f', line: '#ecd6de', border: '#a77a90',
     header: '#8e2450', onHeader: '#ffffff', onHeaderMuted: '#ffdce8', accent: '#ffb155', onAccent: '#3b1230',
+    within: '#2b9a5b', over: '#a1120f',
     danger: '#a1120f', onDanger: '#ffffff', dangerBg: '#ffe3dc', envelopeMuted: '#5a2a47', track: 'rgb(255 255 255 / 75%)',
   },
   envelopes: [
@@ -125,6 +132,7 @@ const highContrast: Palette = {
   colors: {
     bg: '#ffffff', surface: '#f2f2f2', ink: '#000000', muted: '#333333', line: '#000000', border: '#000000',
     header: '#000000', onHeader: '#ffffff', onHeaderMuted: '#f0f0f0', accent: '#ffe600', onAccent: '#000000',
+    within: '#1c9150', over: '#9b0000',
     danger: '#9b0000', onDanger: '#ffffff', dangerBg: '#ffecec', envelopeMuted: '#1a1a1a', track: '#ffffff',
   },
   envelopes: [
