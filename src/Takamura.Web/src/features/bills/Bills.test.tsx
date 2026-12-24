@@ -48,6 +48,18 @@ it('records a bill split in two lines', async () => {
   expect(await screen.findByText('Luz is overspent by $15.00')).toBeInTheDocument();
 });
 
+it('takes the detail and quantity of a bill with a single line', async () => {
+  const { user, writes } = renderApp(at, { ...answers, 'POST /budgets/7/bills': status(201, { warnings: [] }) });
+  await screen.findByRole('row', { name: /La Colonia/ });
+  await user.click(screen.getAllByRole('button', { name: 'Add bill' })[0]!);
+  const form = await screen.findByRole('dialog', { name: 'New bill' });
+  await user.type(within(form).getByRole('textbox', { name: 'Detail' }), 'Agua');
+  await user.type(within(form).getByRole('textbox', { name: 'Quantity' }), '6');
+  expect(within(form).queryByRole('button', { name: /Remove line/ })).not.toBeInTheDocument();
+  await user.click(within(form).getByRole('button', { name: 'Save bill' }));
+  await waitFor(() => expect(writes()[0]?.body).toMatchObject({ lines: [{ description: 'Agua', quantity: 6 }] }));
+});
+
 it('corrects a bill in the currency it was paid, with its version', async () => {
   const { user, writes } = renderApp(at, { ...answers, 'PUT /bills/5': { warnings: [] } });
   await user.click(await screen.findByRole('button', { name: /Open bill from La Colonia/ }));

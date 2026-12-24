@@ -21,7 +21,7 @@ export const totalOf = (lines: LineDraft[]) => sumMoney(lines.map((line) => type
 
 type Props = { lines: LineDraft[]; onChange: (lines: LineDraft[]) => void; currency: Currency };
 
-/** What was bought, split among subcategories. One line shows only what every bill needs. */
+/** What was bought, split among subcategories. Detail and quantity are optional. */
 export function BillLines({ lines, onChange, currency }: Props) {
   const { tree } = useBudget();
   const change = (key: number, part: Partial<LineDraft>) => onChange(lines.map((line) => (line.key === key ? { ...line, ...part } : line)));
@@ -35,12 +35,8 @@ export function BillLines({ lines, onChange, currency }: Props) {
             <div className={classes.line}>
               <EnvelopeSelect tree={tree} label={label('Subcategory')} value={line.subCategoryId} onChange={(subCategoryId) => change(line.key, { subCategoryId })} />
               <MoneyInput label={label('Amount')} currency={currency} fixedDecimalScale value={line.amount} onChange={(amount) => change(line.key, { amount })} />
-              {split && (
-                <>
-                  <TextInput label={label('Detail')} value={line.description} onChange={(event) => change(line.key, { description: event.currentTarget.value })} />
-                  <NumberInput label={label('Quantity')} decimalScale={3} allowNegative={false} value={line.quantity} onChange={(quantity) => change(line.key, { quantity })} />
-                </>
-              )}
+              <TextInput label={label('Detail')} value={line.description} onChange={(event) => change(line.key, { description: event.currentTarget.value })} />
+              <NumberInput label={label('Quantity')} decimalScale={3} allowNegative={false} value={line.quantity} onChange={(quantity) => change(line.key, { quantity })} />
             </div>
             {split && (
               <ActionIcon type="button" aria-label={`Remove line ${index + 1}`} onClick={() => onChange(lines.filter((one) => one.key !== line.key))}><TrashIcon size={20} /></ActionIcon>
