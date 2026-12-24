@@ -1,2 +1,2 @@
-/** Where opening a budget lands: what the year has added up to. */
-export const openBudget = (budgetId: number) => ({ to: '/budgets/$budgetId/reports', params: { budgetId: String(budgetId) }, search: { tab: 'year' } }) as const;
+/** Where opening a budget lands: the year to date, charted by subcategory. */
+export const openBudget = (budgetId: number) => ({ to: '/budgets/$budgetId/reports', params: { budgetId: String(budgetId) }, search: { tab: 'year', view: 'chart', by: 'subcategory' } }) as const;

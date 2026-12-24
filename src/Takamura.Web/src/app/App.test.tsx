@@ -8,11 +8,12 @@ const yearToDate = {
   categories: [{ categoryId: 1, category: 'Vivienda', subtotal: none, subCategories: [] }],
 };
 
-it('opens a budget on its year to date', async () => {
+it('opens a budget on its year to date, charted by subcategory', async () => {
   const { user } = renderApp('/', { 'GET /budgets/7/year-to-date': yearToDate });
   await user.click(await screen.findByRole('link', { name: /Casa 2027/ }));
   expect(await screen.findByRole('tab', { name: 'Year to date' })).toHaveAttribute('aria-selected', 'true');
-  expect(await screen.findByRole('region', { name: 'Year to date by envelope' })).toBeInTheDocument();
+  expect(await screen.findByRole('radio', { name: 'Chart' })).toBeChecked();
+  expect(screen.getByRole('radio', { name: 'Subcategories' })).toBeChecked();
   expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Month' })).toHaveAttribute('href', '/budgets/7');
   expect(screen.getByRole('banner')).toHaveTextContent('Casa 2027');
 });
