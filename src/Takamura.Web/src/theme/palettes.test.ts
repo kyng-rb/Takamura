@@ -49,9 +49,10 @@ describe.each(palettes.map((palette) => [palette.name, palette] as const))('%s',
   });
 
   it('keeps chart fills at 3:1', () => {
-    const { within, over, bg } = palette.colors;
-    expect(contrast(within, bg)).toBeGreaterThanOrEqual(3);
-    expect(contrast(over, bg)).toBeGreaterThanOrEqual(3);
+    const { good, bad, onTarget, bg } = palette.colors;
+    expect(contrast(good, bg)).toBeGreaterThanOrEqual(3);
+    expect(contrast(bad, bg)).toBeGreaterThanOrEqual(3);
+    expect(contrast(onTarget, bg)).toBeGreaterThanOrEqual(3);
   });
 
   it('has a color for every category position', () => {

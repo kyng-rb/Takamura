@@ -1,11 +1,14 @@
 import { Tooltip } from '@mantine/core';
 import { formatMoney } from '../../lib/money';
 import classes from './Reports.module.css';
+import { partsOf, toneOf, verdictOf, type Spending } from './tones';
 
-export type SpendingBar = { key: string | number; label: string; title: string; spent: number; assigned: number };
+export type SpendingBar = { key: string | number; label: string; title: string } & Spending;
 
 type Props = {
   bars: SpendingBar[];
+  /** The budget's healthy range, in percent. */
+  range: number;
   /** What the line stands for. */
   line?: string;
   /** A table next to it has every figure, so screen readers skip it. */
@@ -14,34 +17,37 @@ type Props = {
   wide?: boolean;
 };
 
-/** Bars of what was spent: green up to what was assigned, red past it, with a line between them. */
-export function SpendingChart({ bars, line = 'Assigned', decorative, wide }: Props) {
+/** Bars of what was spent against a line at what was assigned, in the colors of DEC-025. */
+export function SpendingChart({ bars, range, line = 'Assigned', decorative, wide }: Props) {
   const top = Math.max(1, ...bars.flatMap((bar) => [bar.spent, bar.assigned]));
   const height = (amount: number) => `${(Math.max(0, amount) / top) * 100}%`;
   return (
     <figure className={classes.figure} aria-hidden={decorative}>
       <figcaption className="row small">
-        <span className={classes.key}><i className={classes.within} /> Spent within assigned</span>
-        <span className={classes.key}><i className={classes.over} /> Spent over assigned</span>
+        <span className={classes.key}><i className={classes.good} /> Going well</span>
+        <span className={classes.key}><i className={classes.onTarget} /> On target{range > 0 && ` (within ${range}%)`}</span>
+        <span className={classes.key}><i className={classes.bad} /> Needs attention</span>
         <span className={classes.key}><i className={classes.assignedKey} /> {line}</span>
       </figcaption>
       <div className={wide ? classes.scroll : undefined} {...(wide && { tabIndex: 0, role: 'region', 'aria-label': 'Spending chart' })}>
         <div className={classes.chart}>
-          {bars.map(({ key, label, title, spent, assigned }) => {
-            const over = Math.max(0, spent - Math.max(0, assigned));
-            const figures = [title, `Spent ${formatMoney(spent)}`, `${line} ${formatMoney(assigned)}`, ...(over > 0 ? [`Over by ${formatMoney(over)}`] : [])];
+          {bars.map((bar) => {
+            const { key, label, title, spent, assigned } = bar;
+            const verdict = verdictOf(bar, range);
+            const tone = toneOf(bar, range);
+            const figures = [title, `Spent ${formatMoney(spent)}`, `${line} ${formatMoney(assigned)}`, ...(verdict ? [verdict] : [])];
             return (
               <Tooltip key={key} multiline events={{ hover: true, focus: true, touch: true }} label={figures.map((text) => <div key={text}>{text}</div>)}>
                 <div className={classes.column} role="img" aria-label={figures.join(', ')}>
                   <div className={classes.plot}>
                     <div className={classes.bar} style={{ height: height(spent) }}>
-                      {over > 0 && <span className={classes.over} style={{ flexGrow: over }} />}
-                      {spent > over && <span className={classes.within} style={{ flexGrow: spent - over }} />}
+                      {partsOf(bar, range).map(({ tone, amount }) => <span key={tone} className={classes[tone]} style={{ flexGrow: amount }} />)}
                     </div>
                     {assigned > 0 && <span className={classes.assigned} style={{ bottom: height(assigned) }} />}
                   </div>
                   <span className="muted small">{label}</span>
-                  {wide && <span className="small">{formatMoney(spent)}</span>}
+                  {/* The dot shows the color of bars too short to see. */}
+                  {wide && <span className={`small ${classes.key}`}>{tone && <i className={classes[tone]} />}{formatMoney(spent)}</span>}
                 </div>
               </Tooltip>
             );

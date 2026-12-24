@@ -2,9 +2,10 @@
 .wide td, .wide thead th { white-space: nowrap; }
 .figure { margin: 0; }
 .key { display: inline-flex; align-items: center; gap: 8px; }
-.key .within, .key .over { width: 12px; height: 12px; border-radius: 3px; }
-.within { background: var(--within); }
-.over { background: var(--over); }
+.key .good, .key .bad, .key .onTarget { width: 12px; height: 12px; border-radius: 3px; }
+.good { background: var(--good); }
+.bad { background: var(--bad); }
+.onTarget { background: var(--on-target); }
 .assignedKey { width: 20px; height: 3px; background: var(--ink); }
 .chart { display: flex; gap: 4px; margin-top: 14px; }
 .column { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-inline: 2px; border-radius: 8px; }
@@ -12,7 +13,9 @@
 .scroll { overflow-x: auto; }
 .scroll .column { min-width: 112px; gap: 4px; }
 .plot { position: relative; width: 100%; max-width: 72px; height: 200px; border-bottom: 1px solid var(--border); }
-.bar { position: absolute; inset: auto 22% 0; display: flex; flex-direction: column; border-radius: 4px 4px 0 0; overflow: hidden; }
+.bar { position: absolute; inset: auto 22% 0; display: flex; flex-direction: column-reverse; border-radius: 4px 4px 0 0; overflow: hidden; }
 .assigned { position: absolute; inset-inline: 8%; height: 3px; margin-bottom: -1.5px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); }
 .toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; font: inherit; color: inherit; border-radius: 8px; }
 .toggle:hover { text-decoration: underline; }
+.column .key { gap: 6px; }
+.column .key i { width: 9px; height: 9px; border-radius: 50%; }

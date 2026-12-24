@@ -56,12 +56,12 @@ const bills = createRoute({
 });
 const pool = createRoute({ getParentRoute: () => budget, path: '/pool', component: lazyRouteComponent(() => import('../features/pool/PoolPage'), 'PoolPage') });
 const funds = createRoute({ getParentRoute: () => budget, path: '/funds', component: lazyRouteComponent(() => import('../features/funds/FundsPage'), 'FundsPage') });
-export type ReportsSearch = BudgetSearch & { tab?: 'year'; view?: 'chart' };
+export type ReportsSearch = BudgetSearch & { tab?: 'year'; view?: 'chart'; by?: 'subcategory' };
 const reports = createRoute({
   getParentRoute: () => budget,
   path: '/reports',
   // Comparing months and the table are what an address without them shows.
-  validateSearch: (search: Record<string, unknown>): ReportsSearch => ({ tab: search.tab === 'year' ? 'year' : undefined, view: search.view === 'chart' ? 'chart' : undefined }),
+  validateSearch: (search: Record<string, unknown>): ReportsSearch => ({ tab: search.tab === 'year' ? 'year' : undefined, view: search.view === 'chart' ? 'chart' : undefined, by: search.by === 'subcategory' ? 'subcategory' : undefined }),
   component: lazyRouteComponent(() => import('../features/reports/ReportsPage'), 'ReportsPage'),
 });
 const categories = createRoute({ getParentRoute: () => budget, path: '/categories', component: lazyRouteComponent(() => import('../features/categories/CategoriesPage'), 'CategoriesPage') });

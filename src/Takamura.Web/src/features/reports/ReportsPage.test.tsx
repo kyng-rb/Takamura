@@ -63,3 +63,9 @@ it('switches the year between the table and a chart', async () => {
   await user.click(screen.getByRole('radio', { name: 'Table' }));
   expect(await screen.findByRole('row', { name: /Hipoteca/ })).toBeInTheDocument();
 });
+
+it('charts the year by subcategory', async () => {
+  const { user } = renderApp(`${at}&tab=year&view=chart`, answers);
+  await user.click(await screen.findByRole('radio', { name: 'Subcategories' }));
+  expect(await screen.findByRole('img', { name: /^Vivienda, Hipoteca, Spent/ })).toBeInTheDocument();
+});

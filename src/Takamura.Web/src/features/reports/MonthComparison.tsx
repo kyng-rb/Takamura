@@ -11,13 +11,15 @@ import { Empty, Loaded } from '../../ui/Page';
 import { typeNames } from '../categories/types';
 import classes from './Reports.module.css';
 import { SpendingChart } from './SpendingChart';
+import { areSavings } from './tones';
 
 const groupings = [{ value: 'category', label: 'Categories' }, { value: 'subcategory', label: 'Subcategories' }, { value: 'type', label: 'Types' }];
 const ranges = [3, 6, 12, 24].map((count) => ({ value: String(count), label: `Last ${count} months` }));
 
 /** Spending side by side, month by month (UC-039). */
 export function MonthComparison() {
-  const { budgetId, month } = useBudget();
+  const { budgetId, budget, month, envelopes } = useBudget();
+  const savings = areSavings([...envelopes.values()]);
   const [groupBy, setGroupBy] = useState('category');
   const [count, setCount] = useState('6');
   const from = shiftMonth(month, 1 - Number(count));
@@ -31,7 +33,7 @@ export function MonthComparison() {
       <Loaded query={spending} height={320}>
         {(report) => (report.rows.length === 0 ? <Empty title="Nothing was spent in these months" /> : (
           <>
-            <SpendingChart decorative bars={report.totals.map(({ month: key, spent, assigned }) => ({ key, label: label(key).split(' ')[0]!, title: label(key, 'long'), spent, assigned }))} />
+            <SpendingChart decorative range={budget.healthyRangePercent} bars={report.totals.map(({ month: key, spent, assigned }) => ({ key, label: label(key).split(' ')[0]!, title: label(key, 'long'), spent, assigned, savings }))} />
             <Comparison report={report} groupBy={groupBy} />
           </>
         ))}
