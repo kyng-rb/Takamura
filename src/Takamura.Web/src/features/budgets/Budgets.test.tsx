@@ -13,3 +13,17 @@ it('changes the healthy range of a budget', async () => {
   await user.click(within(form).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(writes()).toMatchObject([{ method: 'PATCH', path: '/budgets/7', body: { healthyRangePercent: 5 } }]));
 });
+
+it('opens the settings of a budget from inside it, for its owner', async () => {
+  const { user } = renderApp('/budgets/7');
+  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'More' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Budget settings' }));
+  expect(within(await screen.findByRole('dialog', { name: 'Edit Casa 2027' })).getByRole('textbox', { name: 'Healthy range' })).toHaveValue('2%');
+});
+
+it('offers no settings to someone who does not own the budget', async () => {
+  const { user } = renderApp('/budgets/7', { 'GET /budgets/7': { ...budget, role: 'Editor' } });
+  await user.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'More' }));
+  await screen.findByRole('menuitem', { name: 'Members' });
+  expect(screen.queryByRole('menuitem', { name: 'Budget settings' })).not.toBeInTheDocument();
+});

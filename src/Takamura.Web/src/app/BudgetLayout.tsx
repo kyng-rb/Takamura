@@ -1,9 +1,10 @@
 import { Button } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { getRouteApi, Link, Outlet } from '@tanstack/react-router';
+import { getRouteApi, Link, Outlet, useNavigate } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { queries } from '../api/queries';
 import { BillForm } from '../features/bills/BillForm';
+import { EditBudgetForm } from '../features/budgets/EditBudgetForm';
 import { currentMonth, parseMonth } from '../lib/month';
 import { Failed, Loaded } from '../ui/Page';
 import { BudgetContext, indexEnvelopes, type BudgetView } from './budget-context';
@@ -18,6 +19,8 @@ export function BudgetLayout() {
   const month = useMemo(() => parseMonth(search.month) ?? currentMonth(), [search.month]);
   const budget = useQuery(queries.budget(budgetId));
   const tree = useQuery(queries.tree(budgetId));
+  const [settings, setSettings] = useState(false);
+  const navigate = useNavigate();
   const [bill, setBill] = useState<{ id?: number } | null>(null);
 
   const view = useMemo<BudgetView | null>(
@@ -28,6 +31,7 @@ export function BudgetLayout() {
             canWrite: budget.data.role !== 'Viewer' && !budget.data.archived,
             isOwner: budget.data.role === 'Owner',
             openBill: (id) => setBill({ id }),
+            openSettings: () => setSettings(true),
           }
         : null,
     [budgetId, budget.data, month, tree.data],
@@ -57,6 +61,7 @@ export function BudgetLayout() {
         <Outlet />
       </Shell>
       {bill && <BillForm key={bill.id ?? 'new'} billId={bill.id} onClose={() => setBill(null)} />}
+      {settings && <EditBudgetForm budget={view.budget} onClose={() => setSettings(false)} onDeleted={() => void navigate({ to: '/' })} />}
     </BudgetContext>
   );
 }

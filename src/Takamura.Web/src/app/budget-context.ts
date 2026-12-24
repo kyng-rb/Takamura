@@ -16,6 +16,8 @@ export type BudgetView = {
   envelopes: Map<number, EnvelopeInfo>;
   /** Opens the bill form: empty, or on a bill already recorded. */
   openBill: (billId?: number) => void;
+  /** Opens what the owner can change of the budget itself. */
+  openSettings: () => void;
 };
 
 export const BudgetContext = createContext<BudgetView | null>(null);

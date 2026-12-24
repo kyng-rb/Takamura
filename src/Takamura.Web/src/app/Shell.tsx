@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Menu } from '@mantine/core';
 import {
-  ArrowsLeftRightIcon, ChartBarIcon, ClockCounterClockwiseIcon, DotsThreeIcon, EnvelopeIcon, GearSixIcon, PiggyBankIcon,
+  ArrowsLeftRightIcon, ChartBarIcon, ClockCounterClockwiseIcon, DotsThreeIcon, EnvelopeIcon, GearSixIcon, PiggyBankIcon, SlidersHorizontalIcon,
   PlusIcon, ReceiptIcon, RepeatIcon, StackIcon, SquaresFourIcon, UsersIcon, WalletIcon, type Icon,
 } from '@phosphor-icons/react';
 import { Link, useLocation, type LinkProps } from '@tanstack/react-router';
@@ -49,6 +49,7 @@ function MoreMenu({ view, children, phone }: { view: BudgetView | null; children
       <Menu.Dropdown>
         {view && phone && list(main.slice(2, 4))}
         {view && list(budgetMenu)}
+        {view?.isOwner && <Menu.Item leftSection={<SlidersHorizontalIcon size={20} aria-hidden />} onClick={view.openSettings}>Budget settings</Menu.Item>}
         {view && <Menu.Divider />}
         {list(everywhere)}
       </Menu.Dropdown>
