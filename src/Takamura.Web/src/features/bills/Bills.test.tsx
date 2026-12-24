@@ -48,6 +48,17 @@ it('records a bill split in two lines', async () => {
   expect(await screen.findByText('Luz is overspent by $15.00')).toBeInTheDocument();
 });
 
+it('shows the merchants only after a click on the field', async () => {
+  const { user } = renderApp(at, answers);
+  await screen.findByRole('row', { name: /La Colonia/ });
+  await user.click(screen.getAllByRole('button', { name: 'Add bill' })[0]!);
+  const merchant = await screen.findByRole('combobox', { name: 'Merchant' });
+  await waitFor(() => expect(merchant).toHaveFocus());
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  await user.click(merchant);
+  expect(await screen.findByRole('listbox')).toBeInTheDocument();
+});
+
 it('takes the detail and quantity of a bill with a single line', async () => {
   const { user, writes } = renderApp(at, { ...answers, 'POST /budgets/7/bills': status(201, { warnings: [] }) });
   await screen.findByRole('row', { name: /La Colonia/ });

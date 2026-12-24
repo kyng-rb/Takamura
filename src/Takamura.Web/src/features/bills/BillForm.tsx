@@ -71,7 +71,7 @@ function Form({ bill, onClose }: { bill?: Schemas['BillDetail']; onClose: () => 
       }
     >
       <div className="form-grid">
-        <Autocomplete label="Merchant" value={draft.merchant} onChange={(merchant) => change({ merchant })} data={merchants.data?.items.map((item) => item.merchant) ?? []} limit={6} data-autofocus />
+        <Autocomplete label="Merchant" openOnFocus={false} value={draft.merchant} onChange={(merchant) => change({ merchant })} data={merchants.data?.items.map((item) => item.merchant) ?? []} limit={6} data-autofocus />
         <DateInput label="Date" value={draft.date} max={today()} onChange={(event) => change({ date: event.currentTarget.value })} />
       </div>
       <TextInput label="Description" value={draft.description} onChange={(event) => change({ description: event.currentTarget.value })} />

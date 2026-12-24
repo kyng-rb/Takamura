@@ -67,7 +67,7 @@ export function ScheduleForm({ schedule, onClose }: { schedule?: Schedule; onClo
     >
       {schedule?.state === 'Paused' && <p className="muted">Saving also resumes this schedule, counting its next date again from today.</p>}
       <div className="form-grid">
-        <Autocomplete label="Merchant" value={draft.merchant} onChange={(merchant) => change({ merchant })} data={merchants.data?.items.map((item) => item.merchant) ?? []} limit={6} data-autofocus />
+        <Autocomplete label="Merchant" openOnFocus={false} value={draft.merchant} onChange={(merchant) => change({ merchant })} data={merchants.data?.items.map((item) => item.merchant) ?? []} limit={6} data-autofocus />
         <TextInput label="Description" value={draft.description} onChange={(event) => change({ description: event.currentTarget.value })} />
       </div>
       <SegmentedControl aria-label="Currency" data={currencies} value={draft.currency} onChange={(currency) => change({ currency: currency as Currency })} style={{ alignSelf: 'start' }} />
