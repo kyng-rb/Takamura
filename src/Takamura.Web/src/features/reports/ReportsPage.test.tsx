@@ -38,3 +38,17 @@ it('adds up the year', async () => {
   await user.click(await screen.findByRole('tab', { name: 'Year to date' }));
   expect(await screen.findByRole('row', { name: /Hipoteca/ })).toHaveTextContent('$2,530.00');
 });
+
+it('hides the subcategories of one category or of all of them', async () => {
+  const { user } = renderApp(`${at}&tab=year`, answers);
+  const category = await screen.findByRole('button', { name: 'Vivienda' });
+  expect(category).toHaveAttribute('aria-expanded', 'true');
+  await user.click(category);
+  expect(category).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByRole('row', { name: /Hipoteca/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('row', { name: /Vivienda/ })).toHaveTextContent('$2,530.00');
+  await user.click(screen.getByRole('button', { name: 'Expand all' }));
+  expect(screen.getByRole('row', { name: /Hipoteca/ })).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Collapse all' }));
+  expect(screen.queryByRole('row', { name: /Hipoteca/ })).not.toBeInTheDocument();
+});

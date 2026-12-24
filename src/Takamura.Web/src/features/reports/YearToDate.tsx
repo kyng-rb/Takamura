@@ -1,5 +1,7 @@
+import { Button, UnstyledButton } from '@mantine/core';
+import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import type { Schemas } from '../../api/client';
 import { queries } from '../../api/queries';
 import { useBudget } from '../../app/budget-context';
@@ -19,13 +21,21 @@ function Figures({ of }: { of: Schemas['YearToDateTotals'] }) {
 export function YearToDate() {
   const { budgetId, month, tree, envelopes } = useBudget();
   const report = useQuery(queries.yearToDate(budgetId, month));
+  const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set());
+  const toggle = (id: number) => setCollapsed((before) => (before.has(id) ? new Set([...before].filter((one) => one !== id)) : new Set([...before, id])));
   return (
     <Loaded query={report} height={320}>
-      {(data) => (data.categories.length === 0 ? <Empty title="No envelopes yet" /> : (
+      {(data) => {
+        if (data.categories.length === 0) return <Empty title="No envelopes yet" />;
+        const allCollapsed = data.categories.every((category) => collapsed.has(category.categoryId));
+        return (
         <div className="stack">
           <p>
             In {data.year}, {formatMoney(data.poolInYtd)} came into the pool and {formatMoney(data.poolOutYtd)} went out. The months took {formatMoney(data.monthBudgetYtd)}, and {formatMoney(data.poolAtEnd)} is left in it.
           </p>
+          <div className="row">
+            <Button variant="default" onClick={() => setCollapsed(new Set(allCollapsed ? [] : data.categories.map((category) => category.categoryId)))}>{allCollapsed ? 'Expand all' : 'Collapse all'}</Button>
+          </div>
           <div className="table-box" tabIndex={0} role="region" aria-label="Year to date by envelope">
             <table className={`table ${classes.wide}`}>
               <caption className="visually-hidden">January to {formatMonth(month)}</caption>
@@ -39,12 +49,17 @@ export function YearToDate() {
                 {data.categories.map((category) => (
                   <Fragment key={category.categoryId}>
                     <tr style={{ fontWeight: 700 }}>
-                      <th scope="row" style={{ fontWeight: 700 }}><span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}><CategoryIcon of="category" size={20} icon={tree.find((one) => one.id === category.categoryId)?.icon} />{category.category}</span></th>
+                      <th scope="row" style={{ fontWeight: 700 }}>
+                        <UnstyledButton className={classes.toggle} aria-expanded={!collapsed.has(category.categoryId)} onClick={() => toggle(category.categoryId)}>
+                          {collapsed.has(category.categoryId) ? <CaretRightIcon size={16} aria-hidden /> : <CaretDownIcon size={16} aria-hidden />}
+                          <CategoryIcon of="category" size={20} icon={tree.find((one) => one.id === category.categoryId)?.icon} />{category.category}
+                        </UnstyledButton>
+                      </th>
                       <Figures of={category.subtotal} />
                     </tr>
-                    {category.subCategories.map((envelope) => (
+                    {!collapsed.has(category.categoryId) && category.subCategories.map((envelope) => (
                       <tr key={envelope.subCategoryId}>
-                        <th scope="row" style={{ fontWeight: 400, paddingLeft: 24 }}><span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}><CategoryIcon size={18} icon={envelopes.get(envelope.subCategoryId)?.icon} />{envelope.subCategory}</span></th>
+                        <th scope="row" style={{ fontWeight: 400, paddingLeft: 36 }}><span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}><CategoryIcon size={18} icon={envelopes.get(envelope.subCategoryId)?.icon} />{envelope.subCategory}</span></th>
                         <Figures of={envelope} />
                       </tr>
                     ))}
@@ -55,7 +70,8 @@ export function YearToDate() {
             </table>
           </div>
         </div>
-      ))}
+        );
+      }}
     </Loaded>
   );
 }
