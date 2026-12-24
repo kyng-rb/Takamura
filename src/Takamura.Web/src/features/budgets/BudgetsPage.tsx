@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Select, Switch, TextInput } from '@mantine/core';
+import { ActionIcon, Button, NumberInput, Select, Switch, TextInput } from '@mantine/core';
 import { PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -7,6 +7,7 @@ import { api, ifMatch, read, type Schemas } from '../../api/client';
 import { queries, useWrite } from '../../api/queries';
 import { openBudget } from '../../app/open-budget';
 import { ConfirmButton } from '../../ui/ConfirmButton';
+import { typedNumber, type Typed } from '../../ui/fields';
 import { FormModal } from '../../ui/FormModal';
 import { Empty, Loaded, Page } from '../../ui/Page';
 import { envelopeColors } from '../../ui/Picture';
@@ -75,9 +76,10 @@ function NewBudgetForm({ budgets, onClose }: { budgets: Budget[]; onClose: () =>
 
 function EditBudgetForm({ budget, onClose }: { budget: Budget; onClose: () => void }) {
   const [title, setTitle] = useState(budget.title);
+  const [range, setRange] = useState<Typed>(budget.healthyRangePercent);
   const [archived, setArchived] = useState(budget.archived);
   const params = { path: { budgetId: budget.id }, header: ifMatch(budget.rowVersion) };
-  const save = useWrite(() => read(api.PATCH('/api/budgets/{budgetId}', { params, body: { title, archived } })), { done: 'Budget saved', onDone: onClose, quiet: true });
+  const save = useWrite(() => read(api.PATCH('/api/budgets/{budgetId}', { params, body: { title, archived, healthyRangePercent: typedNumber(range) } })), { done: 'Budget saved', onDone: onClose, quiet: true });
   const remove = useWrite(() => read(api.DELETE('/api/budgets/{budgetId}', { params })), { done: 'Budget deleted', onDone: onClose, quiet: true });
   return (
     <FormModal
@@ -91,6 +93,7 @@ function EditBudgetForm({ budget, onClose }: { budget: Budget; onClose: () => vo
       }
     >
       <TextInput label="Title" value={title} onChange={(event) => setTitle(event.currentTarget.value)} data-autofocus />
+      <NumberInput label="Healthy range" description="How far from what was assigned spending can land, over or under, and still show as on target." suffix="%" allowDecimal={false} value={range} onChange={setRange} />
       <Switch label="Archived" description="Everyone can still read it, and nobody can change it." checked={archived} onChange={(event) => setArchived(event.currentTarget.checked)} />
     </FormModal>
   );

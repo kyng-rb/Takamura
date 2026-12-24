@@ -51,7 +51,7 @@ export interface paths {
         delete: operations["DeleteBudget"];
         options?: never;
         head?: never;
-        /** Rename, archive or unarchive one of my budgets */
+        /** Rename, archive, unarchive or set the healthy range of one of my budgets */
         patch: operations["ChangeBudget"];
         trace?: never;
     };
@@ -889,6 +889,8 @@ export interface components {
             role: components["schemas"]["BudgetRole"];
             ownerDisplayName: string;
             archived: boolean;
+            /** Format: int32 */
+            healthyRangePercent: number;
             rowVersion: string;
         };
         CashBalance: {
@@ -948,6 +950,8 @@ export interface components {
         ChangeBudgetRequest: {
             title?: null | string;
             archived?: null | boolean;
+            /** Format: int32 */
+            healthyRangePercent?: null | number;
         };
         ChangeCategoryRequest: {
             description?: null | string;

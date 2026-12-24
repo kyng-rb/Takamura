@@ -22,7 +22,7 @@ export const tree = [
   category(3, 'Metas', 'target', [sub(31, 'Ahorro', 'piggy-bank', 'Saving'), sub(32, 'Matrícula', null, 'SinkingFund')]),
 ];
 
-export const budget: Schemas['BudgetSummary'] = { id: 7, title: 'Casa 2027', role: 'Owner', ownerDisplayName: 'Ana', archived: false, rowVersion: 'b7' };
+export const budget: Schemas['BudgetSummary'] = { id: 7, title: 'Casa 2027', role: 'Owner', ownerDisplayName: 'Ana', archived: false, healthyRangePercent: 2, rowVersion: 'b7' };
 
 const envelope = (node: Schemas['SubCategoryNode'], carriedIn: number, assigned: number, spent: number): Schemas['EnvelopeBalance'] => {
   const available = carriedIn + assigned - spent;
