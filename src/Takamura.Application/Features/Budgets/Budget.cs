@@ -8,6 +8,7 @@ namespace Takamura.Application.Features.Budgets;
 public sealed class Budget : EntityBase
 {
     public const int MaxTitleLength = 100;
+    public const int DefaultHealthyRangePercent = 2;
 
     private Budget(string title, int ownerUserId)
     {
@@ -23,9 +24,17 @@ public sealed class Budget : EntityBase
 
     public bool IsArchived { get; private set; }
 
+    /// <summary>How far from what was assigned, in percent either way, spending still counts as on target (DEC-025).</summary>
+    public int HealthyRangePercent { get; private set; } = DefaultHealthyRangePercent;
+
     public ICollection<BudgetMember> Members { get; private set; } = [];
 
     public void Rename(string title) => Title = title;
+
+    public void SetHealthyRange(int percent) => HealthyRangePercent = percent;
+
+    public static Result ValidateHealthyRange(int? percent) =>
+        percent is < 0 or > 100 ? Result.Fail("Healthy range must be between 0 and 100") : Result.Ok();
 
     /// <summary>UC-005: the budget follows its owner member.</summary>
     public void TransferTo(int ownerUserId) => OwnerUserId = ownerUserId;

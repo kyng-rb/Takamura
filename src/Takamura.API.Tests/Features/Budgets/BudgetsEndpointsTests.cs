@@ -57,6 +57,23 @@ public sealed class BudgetsEndpointsTests(SqlServerFixture sql) : IDisposable
     }
 
     [Fact]
+    public async Task The_healthy_range_is_changed_and_read_back()
+    {
+        var client = await SignedIn();
+        var created = await (await client.PostAsJsonAsync(Budgets, new { title = "Casa" })).Content.ReadFromJsonAsync<JsonElement>();
+        var budget = new Uri($"/api/budgets/{created.GetProperty("id").GetInt32()}", UriKind.Relative);
+        using var request = new HttpRequestMessage(HttpMethod.Patch, budget) { Content = JsonContent.Create(new { healthyRangePercent = 5 }) };
+        request.Headers.TryAddWithoutValidation("If-Match", $"\"{created.GetProperty("rowVersion").GetString()}\"");
+
+        var before = await client.GetFromJsonAsync<JsonElement>(budget);
+        var response = await client.SendAsync(request);
+        var after = await client.GetFromJsonAsync<JsonElement>(budget);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal((2, 5), (before.GetProperty("healthyRangePercent").GetInt32(), after.GetProperty("healthyRangePercent").GetInt32()));
+    }
+
+    [Fact]
     public async Task Archived_budgets_are_listed_only_when_asked_for()
     {
         var me = await TestUsers.Create(sql);

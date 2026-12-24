@@ -16,7 +16,7 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223033649_AddCategoryIcons";
+    public override string LastMigrationId => "20261224232110_AddBudgetHealthyRange";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -217,6 +217,11 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int?>("CreatedByUserId")
                     .HasColumnType("int");
+
+                b.Property<int>("HealthyRangePercent")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int")
+                    .HasDefaultValue(2);
 
                 b.Property<bool>("IsArchived")
                     .HasColumnType("bit");

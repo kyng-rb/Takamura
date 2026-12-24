@@ -9,6 +9,9 @@ public sealed class BudgetConfiguration : IEntityTypeConfiguration<Budget>
     public void Configure(EntityTypeBuilder<Budget> builder)
     {
         builder.ToTable("Budgets");
+
+        // Budgets that already exist get the default too; as the sentinel it also lets 0 be saved as 0.
+        builder.Property(b => b.HealthyRangePercent).HasDefaultValue(Budget.DefaultHealthyRangePercent).HasSentinel(Budget.DefaultHealthyRangePercent);
         builder.HasOne(b => b.Owner).WithMany().HasForeignKey(b => b.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(b => b.Members).WithOne().HasForeignKey(m => m.BudgetId).OnDelete(DeleteBehavior.Restrict);
 

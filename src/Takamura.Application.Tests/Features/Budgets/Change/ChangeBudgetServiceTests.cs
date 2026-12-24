@@ -9,7 +9,7 @@ using static Takamura.Application.Tests.TestServices;
 
 namespace Takamura.Application.Tests.Features.Budgets.Change;
 
-// UC-015: PATCH api/budgets/{id} { title?, archived? } and DELETE api/budgets/{id}, both with If-Match, owner only.
+// UC-015: PATCH api/budgets/{id} { title?, archived?, healthyRangePercent? } and DELETE api/budgets/{id}, both with If-Match, owner only.
 [Collection(SqlServerTests.Name)]
 public sealed class ChangeBudgetServiceTests(SqlServerFixture sql)
 {
@@ -40,6 +40,32 @@ public sealed class ChangeBudgetServiceTests(SqlServerFixture sql)
         Assert.DoesNotContain(budget, listed);
         Assert.Equal(("Viejo", false), (back.Value.Title, back.Value.Archived));
         Assert.Contains(budget, await List(me));
+    }
+
+    // DEC-025: 2% until the owner changes it; leaving it out keeps it.
+    [Fact]
+    public async Task The_healthy_range_starts_at_2_percent_and_is_kept_when_left_out()
+    {
+        var (me, budget) = await OwnBudget(sql);
+
+        var renamed = await Change(me, new(budget, "Casa 2027", null, await Version(budget)));
+        var exact = await Change(me, new(budget, null, null, renamed.Value.RowVersion, 0));
+        var widest = await Change(me, new(budget, null, null, exact.Value.RowVersion, 100));
+        var archived = await Change(me, new(budget, null, true, widest.Value.RowVersion));
+
+        Assert.Equal((2, 0, 100, 100), (renamed.Value.HealthyRangePercent, exact.Value.HealthyRangePercent, widest.Value.HealthyRangePercent, archived.Value.HealthyRangePercent));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(101)]
+    public async Task A_healthy_range_out_of_bounds_is_refused_with_every_other_error(int percent)
+    {
+        var (me, budget) = await OwnBudget(sql);
+
+        var refused = await Change(me, new(budget, " ", null, await Version(budget), percent));
+
+        Assert.Equal(["Title is required", "Healthy range must be between 0 and 100"], refused.Errors.Select(e => e.Message));
     }
 
     [Fact]
