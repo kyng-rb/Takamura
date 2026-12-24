@@ -31,7 +31,7 @@ export function MonthComparison() {
       <Loaded query={spending} height={320}>
         {(report) => (report.rows.length === 0 ? <Empty title="Nothing was spent in these months" /> : (
           <>
-            <SpendingChart totals={report.totals} />
+            <SpendingChart decorative bars={report.totals.map(({ month: key, spent, assigned }) => ({ key, label: label(key).split(' ')[0]!, title: label(key, 'long'), spent, assigned }))} />
             <Comparison report={report} groupBy={groupBy} />
           </>
         ))}

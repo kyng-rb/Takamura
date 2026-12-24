@@ -52,3 +52,14 @@ it('hides the subcategories of one category or of all of them', async () => {
   await user.click(screen.getByRole('button', { name: 'Collapse all' }));
   expect(screen.queryByRole('row', { name: /Hipoteca/ })).not.toBeInTheDocument();
 });
+
+it('switches the year between the table and a chart', async () => {
+  const overspent = { carriedIntoYear: 100, assignedYtd: 500, spentYtd: 650, availableAtEnd: -50 };
+  const { user } = renderApp(`${at}&tab=year`, { ...answers, 'GET /budgets/7/year-to-date': { ...year, categories: [...year.categories, { categoryId: 2, category: 'Comida', subtotal: overspent, subCategories: [] }] } });
+  await user.click(await screen.findByRole('radio', { name: 'Chart' }));
+  expect(await screen.findByRole('img', { name: 'Vivienda, Spent $2,530.00, Assigned and from before $3,110.00' })).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: /Comida.*Over by \$50\.00/ })).toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('radio', { name: 'Table' }));
+  expect(await screen.findByRole('row', { name: /Hipoteca/ })).toBeInTheDocument();
+});
