@@ -11,7 +11,9 @@ import { DateInput } from '../../ui/fields';
 import { FormModal } from '../../ui/FormModal';
 import { currencies } from '../bills/BillForm';
 import { BillLines, emptyLine, toDrafts, toLineInputs } from '../bills/BillLines';
+import { frequencies } from './frequency';
 
+type Frequency = Schemas['ScheduleFrequency'];
 type Schedule = Schemas['ScheduledBillItem'];
 
 /** 1 to 28, and 0 for the last day (UC-030). */
@@ -24,15 +26,18 @@ export function ScheduleForm({ schedule, onClose }: { schedule?: Schedule; onClo
   const [draft, setDraft] = useState(() => ({
     merchant: schedule?.merchant ?? '', description: schedule?.description ?? '', currency: (schedule?.currency ?? 'USD') as Currency,
     lines: schedule ? toDrafts(schedule.lines.map((line) => ({ ...line, originalAmount: line.amount }))) : [emptyLine(1)],
-    day: String(schedule?.dayOfMonth ?? 1), startDate: schedule?.startDate ?? today(), endDate: schedule?.endDate ?? '',
+    frequency: (schedule?.frequency ?? 'Monthly') as Frequency, day: String(schedule?.dayOfMonth ?? 1), startDate: schedule?.startDate ?? today(), endDate: schedule?.endDate ?? '',
   }));
   const change = (part: Partial<typeof draft>) => setDraft((before) => ({ ...before, ...part }));
+
+  const once = draft.frequency === 'Once';
+  const monthly = draft.frequency === 'Monthly';
 
   const save = useWrite(
     () => {
       const { day, lines, endDate, startDate, ...rest } = draft;
       // An empty end date is sent as null; for a change the API keeps the one it has (see the hint below).
-      const body = { ...rest, lines: toLineInputs(lines), dayOfMonth: Number(day), startDate: startDate || null, endDate: endDate || null };
+      const body = { ...rest, lines: toLineInputs(lines), dayOfMonth: monthly ? Number(day) : null, startDate: startDate || null, endDate: once ? null : endDate || null };
       return schedule
         ? read(api.PATCH('/api/scheduled-bills/{scheduledBillId}', { params: { path: { scheduledBillId: schedule.id }, header: ifMatch(schedule.rowVersion) }, body }))
         : read(api.POST('/api/budgets/{budgetId}/scheduled-bills', { params: { path: { budgetId } }, body }));
@@ -65,7 +70,7 @@ export function ScheduleForm({ schedule, onClose }: { schedule?: Schedule; onClo
         )
       }
     >
-      {schedule?.state === 'Paused' && <p className="muted">Saving also resumes this schedule, counting its next date again from today.</p>}
+      {schedule?.state === 'Paused' && <p className="muted">Saving also resumes this schedule{once ? ', and its bill is recorded on its date' : ', from its next date on'}.</p>}
       <div className="form-grid">
         <Autocomplete label="Merchant" openOnFocus={false} value={draft.merchant} onChange={(merchant) => change({ merchant })} data={merchants.data?.items.map((item) => item.merchant) ?? []} limit={6} data-autofocus />
         <TextInput label="Description" value={draft.description} onChange={(event) => change({ description: event.currentTarget.value })} />
@@ -73,12 +78,15 @@ export function ScheduleForm({ schedule, onClose }: { schedule?: Schedule; onClo
       <SegmentedControl aria-label="Currency" data={currencies} value={draft.currency} onChange={(currency) => change({ currency: currency as Currency })} style={{ alignSelf: 'start' }} />
       <BillLines lines={draft.lines} onChange={(lines) => change({ lines })} currency={draft.currency} />
       <div className="form-grid">
-        <Select label="Day of month" data={days} value={draft.day} allowDeselect={false} onChange={(day) => change({ day: day ?? draft.day })} />
-        <DateInput label="Start date" value={draft.startDate} onChange={(event) => change({ startDate: event.currentTarget.value })} />
-        <DateInput
-          label="End date (optional)" value={draft.endDate} onChange={(event) => change({ endDate: event.currentTarget.value })}
-          description={schedule?.endDate ? 'An end date can be moved, but not removed.' : undefined}
-        />
+        <Select label="Repeats" data={frequencies} value={draft.frequency} allowDeselect={false} onChange={(frequency) => change({ frequency: (frequency as Frequency | null) ?? draft.frequency })} />
+        {monthly && <Select label="Day of month" data={days} value={draft.day} allowDeselect={false} onChange={(day) => change({ day: day ?? draft.day })} />}
+        <DateInput label={once ? 'Date' : monthly ? 'Start date' : 'First date'} value={draft.startDate} onChange={(event) => change({ startDate: event.currentTarget.value })} />
+        {!once && (
+          <DateInput
+            label="End date (optional)" value={draft.endDate} onChange={(event) => change({ endDate: event.currentTarget.value })}
+            description={schedule?.endDate ? 'An end date can be moved, but not removed.' : undefined}
+          />
+        )}
       </div>
     </FormModal>
   );

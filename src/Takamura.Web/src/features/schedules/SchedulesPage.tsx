@@ -8,17 +8,15 @@ import { useBudget } from '../../app/budget-context';
 import { formatMoney } from '../../lib/money';
 import { formatDate } from '../../lib/month';
 import { Empty, Loaded, Page } from '../../ui/Page';
+import { repeatsOn } from './frequency';
 import { ScheduleForm } from './ScheduleForm';
 
 type Schedule = Schemas['ScheduledBillItem'];
 
-/** The day a schedule falls on, in words; 0 is the last day (UC-030). */
-const dayOf = (day: number) => (day === 0 ? 'Last day of each month' : `Day ${day} of each month`);
-
 /** A paused schedule is the one that needs someone, so it goes first. */
 const pausedFirst = (list: Schedule[]) => [...list.filter((one) => one.state === 'Paused'), ...list.filter((one) => one.state !== 'Paused')];
 
-/** Fixed bills the app records on their day, every month (UC-030). */
+/** Bills the app records on their day, once or as often as they repeat (UC-030). */
 export function SchedulesPage() {
   const { budgetId, budget, canWrite } = useBudget();
   const schedules = useQuery(queries.schedules(budgetId));
@@ -30,7 +28,7 @@ export function SchedulesPage() {
       <Loaded query={schedules}>
         {(list) =>
           list.length === 0 ? (
-            <Empty title="No scheduled bills yet"><p>Schedule the bills that repeat every month and they record themselves.</p></Empty>
+            <Empty title="No scheduled bills yet"><p>Schedule a bill for one day, or as often as it repeats, and it records itself.</p></Empty>
           ) : (
             <Table items={pausedFirst(list)} canWrite={canWrite} onOpen={(schedule) => setOpen({ schedule })} />
           )
@@ -62,7 +60,7 @@ function Table({ items, canWrite, onOpen }: { items: Schedule[]; canWrite: boole
                 <button type="button" className="link-button" aria-label={`${canWrite ? 'Edit' : 'See'} scheduled bill from ${schedule.merchant}`} onClick={() => onOpen(schedule)}>{schedule.merchant}</button>
                 <p className="muted small">{schedule.description}</p>
               </th>
-              <td data-label="Repeats">{dayOf(schedule.dayOfMonth)}</td>
+              <td data-label="Repeats">{repeatsOn(schedule)}</td>
               <td data-label="Envelopes">{[...new Set(schedule.lines.map((line) => line.subCategory))].join(', ')}</td>
               <td data-label="Next">{schedule.state === 'Ended' ? '' : formatDate(schedule.nextDate)}</td>
               <td data-label="State"><State schedule={schedule} canWrite={canWrite} /></td>
@@ -84,8 +82,9 @@ function State({ schedule, canWrite }: { schedule: Schedule; canWrite: boolean }
       <span className="badge" data-tone="danger">Paused</span>
       <p className="danger small">{schedule.lastError}</p>
       <p className="muted small">
-        {canWrite && 'Fix the cause first. Resuming counts the next date again from today. '}
-        Bills missed while it was paused are not recorded.
+        {schedule.frequency === 'Once'
+          ? canWrite && 'Fix the cause first. Resuming records it on its date.'
+          : <>{canWrite && 'Fix the cause first. Resuming goes on with the next date from today. '}Bills missed while it was paused are not recorded.</>}
       </p>
       {canWrite && <Button variant="solid" loading={resume.isPending} aria-label={`Resume ${schedule.merchant}`} onClick={() => resume.mutate(undefined)}>Resume</Button>}
     </div>

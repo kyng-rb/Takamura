@@ -62,6 +62,13 @@ it('shows only the values a created or deleted row had', async () => {
   expect(within(row).getByRole('row', { name: /Archived/ })).toHaveTextContent('No');
 });
 
+it('says how often a scheduled bill repeats as its form does', async () => {
+  const { user } = renderApp(at, { 'GET /budgets/7/history': page([entry({ entity: 'ScheduledBill', entityId: 3, action: 'Updated', changes: { frequency: ['Monthly', 'EveryTwoWeeks'] } })]) });
+  const row = await screen.findByRole('row', { name: /Changed scheduled bill 3/ });
+  await user.click(within(row).getByText('See changes'));
+  expect(within(row).getByRole('row', { name: /Frequency/ })).toHaveTextContent('Every monthEvery 2 weeks');
+});
+
 it('still lists an entry whose changes it cannot read', async () => {
   renderApp(at, { 'GET /budgets/7/history': page([entry({ changes: null }), entry({ entityId: 13, changes: 'odd' })]) });
   expect(await screen.findByRole('row', { name: /Created bill 12/ })).toBeInTheDocument();

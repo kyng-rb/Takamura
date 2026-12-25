@@ -611,7 +611,7 @@ export interface paths {
         /** List the budget's scheduled bills, the next due first */
         get: operations["ListScheduledBills"];
         put?: never;
-        /** Schedule a fixed bill to be recorded on its day every month */
+        /** Schedule a bill to be recorded once, or again every week, two weeks, month, six months or year */
         post: operations["CreateScheduledBill"];
         delete?: never;
         options?: never;
@@ -1487,6 +1487,7 @@ export interface components {
             description?: null | string;
             currency?: null | string;
             lines?: null | components["schemas"]["BillLineInput"][];
+            frequency?: null | string;
             /** Format: int32 */
             dayOfMonth?: null | number;
             /** Format: date */
@@ -1503,8 +1504,9 @@ export interface components {
             lines: components["schemas"]["ScheduledLine"][];
             /** Format: double */
             originalTotal: number;
+            frequency: components["schemas"]["ScheduleFrequency"];
             /** Format: int32 */
-            dayOfMonth: number;
+            dayOfMonth: null | number;
             /** Format: date */
             startDate: string;
             /** Format: date */
@@ -1528,6 +1530,8 @@ export interface components {
             /** Format: double */
             amount: number;
         };
+        /** @enum {unknown} */
+        ScheduleFrequency: "Once" | "Weekly" | "EveryTwoWeeks" | "Monthly" | "EverySixMonths" | "Yearly";
         /** @enum {unknown} */
         ScheduleState: "Active" | "Paused" | "Ended";
         SetAllocationsRequest: {

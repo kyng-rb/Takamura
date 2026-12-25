@@ -1,5 +1,6 @@
 import type { Schemas } from '../../api/client';
 import { formatDate, formatMoment } from '../../lib/month';
+import { frequencyNames } from '../schedules/frequency';
 
 type Item = Schemas['HistoryItem'];
 
@@ -61,5 +62,6 @@ function lineText(line: unknown, envelopeName: (id: number) => string | undefine
 export function valueText(field: string, value: unknown, envelopeName: (id: number) => string | undefined): string[] {
   if (field === 'lines' && Array.isArray(value)) return value.length === 0 ? ['None'] : value.map((line) => lineText(line, envelopeName));
   if (field === 'subCategoryId' && typeof value === 'number') return [envelopeName(value) ?? scalar(value)];
+  if (field === 'frequency') return [frequencyNames[value as keyof typeof frequencyNames] ?? scalar(value)];
   return [scalar(value)];
 }

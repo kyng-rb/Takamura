@@ -6,7 +6,7 @@ import { budget, problem, renderApp, status } from '../../test/render';
 const at = '/budgets/7/schedules';
 const line = { position: 1, subCategoryId: 12, subCategory: 'Luz', description: null, quantity: null, amount: 700 };
 const claro: Schemas['ScheduledBillItem'] = {
-  id: 3, merchant: 'Claro', description: 'Internet y teléfono', currency: 'NIO', originalTotal: 1000, dayOfMonth: 5, startDate: '2027-01-05', endDate: null, nextDate: '2027-03-05',
+  id: 3, merchant: 'Claro', description: 'Internet y teléfono', currency: 'NIO', originalTotal: 1000, frequency: 'Monthly', dayOfMonth: 5, startDate: '2027-01-05', endDate: null, nextDate: '2027-03-05',
   state: 'Active', lastError: null, author: { userId: 1, displayName: 'Ana' }, rowVersion: 's3',
   lines: [line, { ...line, position: 2, subCategoryId: 21, subCategory: 'Supermercado', amount: 300 }],
 };
@@ -58,8 +58,46 @@ it('schedules a bill in córdobas for the last day of the month', async () => {
   await waitFor(() => expect(writes()).toHaveLength(1));
   expect(writes()[0]).toMatchObject({
     method: 'POST', path: '/budgets/7/scheduled-bills', ifMatch: null,
-    body: { merchant: 'Claro', description: 'Internet', currency: 'NIO', dayOfMonth: 0, startDate: '2027-03-01', endDate: null, lines: [{ subCategoryId: 12, amount: 1000 }] },
+    body: { merchant: 'Claro', description: 'Internet', currency: 'NIO', frequency: 'Monthly', dayOfMonth: 0, startDate: '2027-03-01', endDate: null, lines: [{ subCategoryId: 12, amount: 1000 }] },
   });
+});
+
+it.each<[string, Partial<Schemas['ScheduledBillItem']>]>([
+  ['Once', { frequency: 'Once' }],
+  ['Every week on Friday', { frequency: 'Weekly' }],
+  ['Every 2 weeks on Friday', { frequency: 'EveryTwoWeeks' }],
+  ['Every 6 months from Jan 15, 2027', { frequency: 'EverySixMonths' }],
+  ['Every year on Jan 15', { frequency: 'Yearly' }],
+])('says a schedule repeats "%s"', async (words, part) => {
+  renderApp(at, { 'GET /budgets/7/scheduled-bills': [{ ...claro, dayOfMonth: null, startDate: '2027-01-15', ...part }] });
+  expect(within(await screen.findByRole('row', { name: /Claro/ })).getByText(words)).toBeInTheDocument();
+});
+
+it('asks only for what each period needs, and sends no day or end date for a bill that happens once', async () => {
+  const { user, writes } = renderApp(at, { 'GET /budgets/7/scheduled-bills': [hipoteca], 'PATCH /scheduled-bills/4': hipoteca });
+  await user.click(await screen.findByRole('button', { name: 'Edit scheduled bill from Hipoteca' }));
+  const form = within(await screen.findByRole('dialog', { name: 'Edit scheduled bill' }));
+  const repeat = async (name: string) => {
+    await user.click(form.getByRole('combobox', { name: 'Repeats' }));
+    await user.click(await screen.findByRole('option', { name }));
+  };
+  expect(form.getByRole('combobox', { name: 'Repeats' })).toHaveValue('Every month');
+  await repeat('Every 2 weeks');
+  expect(form.queryByRole('combobox', { name: 'Day of month' })).not.toBeInTheDocument();
+  expect(form.getByLabelText('First date')).toHaveValue('2027-01-05');
+  expect(form.getByLabelText('End date (optional)')).toBeInTheDocument();
+  await repeat('Once');
+  expect(form.getByLabelText('Date')).toHaveValue('2027-01-05');
+  expect(form.queryByLabelText('End date (optional)')).not.toBeInTheDocument();
+  await user.click(form.getByRole('button', { name: 'Save schedule' }));
+  await waitFor(() => expect(writes()).toMatchObject([{ body: { frequency: 'Once', dayOfMonth: null, startDate: '2027-01-05', endDate: null } }]));
+});
+
+it('says a paused bill that happens once is recorded on its date when it resumes', async () => {
+  renderApp(at, { 'GET /budgets/7/scheduled-bills': [{ ...paused, frequency: 'Once', dayOfMonth: null }] });
+  const row = await screen.findByRole('row', { name: /Netflix/ });
+  expect(row).toHaveTextContent('Resuming records it on its date');
+  expect(row).not.toHaveTextContent('Bills missed while it was paused are not recorded');
 });
 
 it('edits a schedule in the currency it is paid and cannot promise to remove its end date', async () => {
