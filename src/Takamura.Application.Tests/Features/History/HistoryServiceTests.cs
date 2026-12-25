@@ -98,7 +98,7 @@ public sealed class HistoryServiceTests(SqlServerFixture sql)
         var orphan = await History(me, new(budget, EntityId: 3));
 
         Assert.Equal(
-            ["Entity must be one of: Allocation, MonthBudget, PoolEntry, Bill, Category, SubCategory, SinkingFundTarget, ScheduledBill, Member, Invitation, Budget, ExchangeRate", "From must be less than or equal to To", "Page must be greater than 0"],
+            ["Entity must be one of: Allocation, MonthBudget, PoolEntry, Bill, BillImage, Category, SubCategory, SinkingFundTarget, ScheduledBill, Member, Invitation, Budget, ExchangeRate", "From must be less than or equal to To", "Page must be greater than 0"],
             bad.Errors.Select(e => e.Message));
         Assert.Equal("Entity is required when entity id is given", Assert.Single(orphan.Errors).Message);
         Assert.IsType<NotFoundError>(Assert.Single((await History(gone, new(budget))).Errors));
