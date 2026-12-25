@@ -34,7 +34,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
 }
 
 [CollectionDefinition(Name)]
-public sealed class SqlServerTests : ICollectionFixture<SqlServerFixture>
+public sealed class SqlServerTests : ICollectionFixture<SqlServerFixture>, ICollectionFixture<AzuriteFixture>
 {
     public const string Name = "SQL Server";
 }

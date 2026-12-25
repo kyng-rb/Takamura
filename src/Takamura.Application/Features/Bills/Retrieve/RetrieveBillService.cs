@@ -2,6 +2,7 @@ using FluentResults;
 using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Balances;
+using Takamura.Application.Features.BillImages;
 using Takamura.Application.Features.ExchangeRates;
 using Takamura.Application.Features.Users;
 using Takamura.Application.Infrastructure.Database;
@@ -32,6 +33,7 @@ public sealed record BillDetail(
     Author? CreatedBy,
     string RowVersion,
     IReadOnlyList<BillDetailLine> Lines,
+    IReadOnlyList<BillImageSummary> Images,
     IReadOnlyList<SubCategoryAmount> BySubCategory,
     IReadOnlyList<CategoryAmount> ByCategory) : IVersioned;
 
@@ -56,6 +58,8 @@ public sealed class RetrieveBillService(TakamuraDbContext db)
                     l.Position, l.SubCategoryId, SubCategory = l.SubCategory.Description, l.SubCategory.CategoryId, Category = l.SubCategory.Category.Description,
                     l.Description, l.Quantity, l.OriginalAmount,
                 }).ToList(),
+                Images = db.BillImages.Where(i => i.BillId == b.Id).OrderBy(i => i.Position)
+                    .Select(i => new { i.Id, i.Position, i.ContentType, i.Size, i.RowVersion }).ToList(),
             })
             .SingleOrDefaultAsync(cancellationToken);
         if (bill is null)
@@ -67,9 +71,10 @@ public sealed class RetrieveBillService(TakamuraDbContext db)
         var usd = (await ExchangeRateResolver.Table(db, cancellationToken)).ToUsd(bill.Currency, bill.Date, originals);
         var lines = bill.Lines.Select((l, i) => new BillDetailLine(
             l.Position, l.SubCategoryId, l.SubCategory, l.CategoryId, l.Category, l.Description, l.Quantity, usd?[i], l.OriginalAmount)).ToList();
+        var images = bill.Images.Select(i => new BillImageSummary(i.Id, i.Position, i.ContentType, i.Size, RowVersions.Format(i.RowVersion))).ToList();
         return new BillDetail(
             bill.Id, bill.Date, bill.Merchant, bill.Description, "USD", bill.Currency, originals.Sum(), usd?.Sum(), usd is null, bill.Author,
-            RowVersions.Format(bill.RowVersion), lines, BySubCategory(lines), ByCategory(lines));
+            RowVersions.Format(bill.RowVersion), lines, images, BySubCategory(lines), ByCategory(lines));
     }
 
     private static List<SubCategoryAmount> BySubCategory(List<BillDetailLine> lines) => [.. lines

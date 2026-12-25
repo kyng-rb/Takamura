@@ -3,6 +3,7 @@ using Scalar.AspNetCore;
 using Takamura.API.Common;
 using Takamura.API.Features.Allocations;
 using Takamura.API.Features.Balances;
+using Takamura.API.Features.BillImages;
 using Takamura.API.Features.Bills;
 using Takamura.API.Features.Budgets;
 using Takamura.API.Features.Categories;
@@ -19,6 +20,7 @@ using Takamura.API.Features.Users;
 using Takamura.API.Features.Users.Authenticate;
 using Takamura.Application.Features.Allocations;
 using Takamura.Application.Features.Balances;
+using Takamura.Application.Features.BillImages;
 using Takamura.Application.Features.Bills;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Categories;
@@ -46,6 +48,7 @@ builder.Services
     .AddMonths()
     .AddAllocations()
     .AddBills()
+    .AddBillImages(builder.Configuration)
     .AddSinkingFunds()
     .AddInvitations()
     .AddMembers()
@@ -55,6 +58,7 @@ builder.Services
     .AddHealth()
     .AddTakamuraAuthentication()
     .AddHostedService<ScheduledBillsWorker>()
+    .AddHostedService<BillImagesWorker>()
     .AddProblemDetails()
     .AddOpenApi()
     .ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -91,6 +95,7 @@ api.MapPoolEntries();
 api.MapMonths();
 api.MapAllocations();
 api.MapBills();
+api.MapBillImages();
 api.MapSinkingFunds();
 api.MapInvitations();
 api.MapMembers();

@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Allocations;
+using Takamura.Application.Features.BillImages;
 using Takamura.Application.Features.Bills;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Categories;
@@ -51,6 +52,8 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
 
     public DbSet<BillLine> BillLines => Set<BillLine>();
 
+    public DbSet<BillImage> BillImages => Set<BillImage>();
+
     public DbSet<SinkingFundTarget> SinkingFundTargets => Set<SinkingFundTarget>();
 
     public DbSet<BudgetInvitation> BudgetInvitations => Set<BudgetInvitation>();
@@ -91,6 +94,7 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
         modelBuilder.Entity<MonthBudget>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
         modelBuilder.Entity<Allocation>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
         modelBuilder.Entity<Bill>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
+        modelBuilder.Entity<BillImage>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
         modelBuilder.Entity<SinkingFundTarget>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
         modelBuilder.Entity<BudgetInvitation>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
         modelBuilder.Entity<ScheduledBill>().HasQueryFilter(MembershipFilter, e => e.Budget.Members.Any(m => m.UserId == CurrentUserId));
@@ -101,6 +105,9 @@ public sealed class TakamuraDbContext(DbContextOptions<TakamuraDbContext> option
         modelBuilder.Entity<BillLine>().HasQueryFilter(MembershipFilter, l => l.Bill.Budget.Members.Any(m => m.UserId == CurrentUserId));
         modelBuilder.Entity<ScheduledBillLine>().HasQueryFilter(SoftDeleteFilter, l => l.ScheduledBill.Status != EntityStatus.Deleted);
         modelBuilder.Entity<ScheduledBillLine>().HasQueryFilter(MembershipFilter, l => l.ScheduledBill.Budget.Members.Any(m => m.UserId == CurrentUserId));
+
+        // An image goes when its bill goes (UC-045), and on its own.
+        modelBuilder.Entity<BillImage>().HasQueryFilter(SoftDeleteFilter, i => i.Status != EntityStatus.Deleted && i.Bill.Status != EntityStatus.Deleted);
     }
 
     /// <summary>

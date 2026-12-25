@@ -45,6 +45,10 @@ public sealed class TakamuraApi(
 
             // UC-030: the tests run schedules themselves; a background run would touch other tests' schedules.
             ["ScheduledBills:Enabled"] = "false",
+            ["BillImages:Enabled"] = "false",
+
+            // Only the tests about images have a real one (AzuriteFixture); this one is never reached.
+            ["ConnectionStrings:TakamuraImages"] = "BlobEndpoint=https://unused.invalid;SharedAccessSignature=sig=none",
         };
         change?.Invoke(settings);
 

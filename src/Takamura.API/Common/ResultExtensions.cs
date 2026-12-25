@@ -43,6 +43,7 @@ public static class ResultExtensions
         ForbiddenError => StatusCodes.Status403Forbidden,
         PreconditionFailedError => StatusCodes.Status412PreconditionFailed,
         PreconditionRequiredError => StatusCodes.Status428PreconditionRequired,
+        TooLargeError => StatusCodes.Status413PayloadTooLarge,
         _ => StatusCodes.Status400BadRequest,
     };
 

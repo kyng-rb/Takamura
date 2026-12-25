@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Takamura.Application.Common;
 using Takamura.Application.Features.Allocations;
+using Takamura.Application.Features.BillImages;
 using Takamura.Application.Features.Bills;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.Categories;
@@ -25,7 +26,7 @@ internal sealed class AuditTrail
 {
     /// <summary>The names <c>?entity=</c> accepts; ScheduledBill comes with its feature (UC-030).</summary>
     public static readonly string[] Entities =
-        ["Allocation", "MonthBudget", "PoolEntry", "Bill", "Category", "SubCategory", "SinkingFundTarget", "ScheduledBill", "Member", "Invitation", "Budget", "ExchangeRate"];
+        ["Allocation", "MonthBudget", "PoolEntry", "Bill", "BillImage", "Category", "SubCategory", "SinkingFundTarget", "ScheduledBill", "Member", "Invitation", "Budget", "ExchangeRate"];
 
     private static readonly Dictionary<Type, string> Names = new()
     {
@@ -33,6 +34,7 @@ internal sealed class AuditTrail
         [typeof(MonthBudget)] = "MonthBudget",
         [typeof(PoolEntry)] = "PoolEntry",
         [typeof(Bill)] = "Bill",
+        [typeof(BillImage)] = "BillImage",
         [typeof(Category)] = "Category",
         [typeof(SubCategory)] = "SubCategory",
         [typeof(SinkingFundTarget)] = "SinkingFundTarget",

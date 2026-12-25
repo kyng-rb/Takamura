@@ -16,7 +16,7 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224232110_AddBudgetHealthyRange";
+    public override string LastMigrationId => "20261225000726_AddBillImages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -90,6 +90,79 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Allocations", t =>
                     {
                         t.HasCheckConstraint("CK_Allocations_Amount", "[Amount] > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Takamura.Application.Features.BillImages.BillImage", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("BillId")
+                    .HasColumnType("int");
+
+                b.Property<string>("BlobKey")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(50)");
+
+                b.Property<int>("BudgetId")
+                    .HasColumnType("int");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("CreatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("LastUpdateAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("LastUpdatedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<int>("Position")
+                    .HasColumnType("int");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<int>("Size")
+                    .HasColumnType("int");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BlobKey")
+                    .IsUnique();
+
+                b.HasIndex("BudgetId");
+
+                b.HasIndex("BillId", "Position")
+                    .IsUnique()
+                    .HasFilter("[Status] <> 'Deleted'");
+
+                b.ToTable("BillImages", t =>
+                    {
+                        t.HasCheckConstraint("CK_BillImages_Position", "[Position] BETWEEN 1 AND 2");
                     });
             });
 
@@ -1020,6 +1093,25 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Budget");
 
                 b.Navigation("SubCategory");
+            });
+
+        modelBuilder.Entity("Takamura.Application.Features.BillImages.BillImage", b =>
+            {
+                b.HasOne("Takamura.Application.Features.Bills.Bill", "Bill")
+                    .WithMany()
+                    .HasForeignKey("BillId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Takamura.Application.Features.Budgets.Budget", "Budget")
+                    .WithMany()
+                    .HasForeignKey("BudgetId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Bill");
+
+                b.Navigation("Budget");
             });
 
         modelBuilder.Entity("Takamura.Application.Features.Bills.Bill", b =>
