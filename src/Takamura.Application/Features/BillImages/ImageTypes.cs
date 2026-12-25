@@ -15,7 +15,10 @@ internal static class ImageTypes
             return "image/png";
         }
 
-        // "RIFF", four bytes with the size, "WEBP".
-        return content.Length >= 12 && content.StartsWith("RIFF"u8) && content[8..].StartsWith("WEBP"u8) ? "image/webp" : null;
+        return IsWebP(content) ? "image/webp" : null;
     }
+
+    // "RIFF", four bytes with the size, "WEBP".
+    private static bool IsWebP(ReadOnlySpan<byte> content) =>
+        content.Length >= 12 && content.StartsWith("RIFF"u8) && content[8..].StartsWith("WEBP"u8);
 }

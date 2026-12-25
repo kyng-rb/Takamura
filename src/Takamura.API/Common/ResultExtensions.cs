@@ -6,6 +6,15 @@ namespace Takamura.API.Common;
 /// <summary>Maps a service result to HTTP (NFR-API-02, DEC-010). The only place that knows the status codes.</summary>
 public static class ResultExtensions
 {
+    private static readonly Dictionary<Type, int> Statuses = new()
+    {
+        [typeof(NotFoundError)] = StatusCodes.Status404NotFound,
+        [typeof(ForbiddenError)] = StatusCodes.Status403Forbidden,
+        [typeof(PreconditionFailedError)] = StatusCodes.Status412PreconditionFailed,
+        [typeof(PreconditionRequiredError)] = StatusCodes.Status428PreconditionRequired,
+        [typeof(TooLargeError)] = StatusCodes.Status413PayloadTooLarge,
+    };
+
     public static IResult ToHttp(this Result result) =>
         result.IsSuccess ? Results.NoContent() : Problem(result.Errors);
 
@@ -37,15 +46,7 @@ public static class ResultExtensions
             extensions: new Dictionary<string, object?> { ["errors"] = messages });
     }
 
-    private static int StatusFor(IError error) => error switch
-    {
-        NotFoundError => StatusCodes.Status404NotFound,
-        ForbiddenError => StatusCodes.Status403Forbidden,
-        PreconditionFailedError => StatusCodes.Status412PreconditionFailed,
-        PreconditionRequiredError => StatusCodes.Status428PreconditionRequired,
-        TooLargeError => StatusCodes.Status413PayloadTooLarge,
-        _ => StatusCodes.Status400BadRequest,
-    };
+    private static int StatusFor(IError error) => Statuses.GetValueOrDefault(error.GetType(), StatusCodes.Status400BadRequest);
 
     private sealed class WithETag(IResult inner, string rowVersion) : IResult
     {

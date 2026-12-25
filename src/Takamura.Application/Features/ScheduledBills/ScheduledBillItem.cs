@@ -36,17 +36,29 @@ public sealed record ScheduledBillItem(
 /// <summary>What the UC-030 actions share: their messages, the checks on a definition and how a schedule is read.</summary>
 internal static class ScheduledBillItems
 {
+    // A monthly one sent without its day: out of range, so it gets the same message.
+    private const int NoDay = -1;
+
     public static readonly RowMessages Messages = new("Scheduled bill does not exist", "Scheduled bill was changed by someone else");
 
     /// <summary>The bill's fields as UC-025 checks them (not its date or rate: each run checks those), then when it repeats; every error together (C8).</summary>
     public static Result<ScheduleDraft> Validate(ScheduledBillBody body)
     {
         var bill = BillDrafts.Content(body.Merchant, body.Description, body.Currency, body.Lines);
+        var repeats = Repeats(body);
+        var errors = bill.Errors.Concat(repeats.Errors).Select(e => e.Message).ToList();
+        return errors.Count > 0 ? Result.Fail(errors) : new ScheduleDraft(bill.Value, repeats.Value.Days, repeats.Value.End);
+    }
+
+    // Only a monthly one has a day, and one that happens once has no end date: what is sent for the others is ignored.
+    private static Result<(Repetition Days, DateOnly? End)> Repeats(ScheduledBillBody body)
+    {
         var frequency = EnumNames.Parse<ScheduleFrequency>(body.Frequency, "Frequency");
-        var day = frequency is { IsSuccess: true, Value: ScheduleFrequency.Monthly } ? Day(body.DayOfMonth) : Result.Ok<int?>(null);
-        var end = frequency is { IsSuccess: true, Value: ScheduleFrequency.Once } ? null : body.EndDate;
-        var errors = new IResultBase[] { bill, frequency, day }.SelectMany(r => r.Errors).Select(e => e.Message).Concat(Dates(body.StartDate, end)).ToList();
-        return errors.Count > 0 ? Result.Fail(errors) : new ScheduleDraft(bill.Value, new Repetition(frequency.Value, body.StartDate!.Value, day.Value), end);
+        ScheduleFrequency? often = frequency.IsSuccess ? frequency.Value : null;
+        var day = often == ScheduleFrequency.Monthly ? body.DayOfMonth ?? NoDay : (int?)null;
+        var end = often == ScheduleFrequency.Once ? null : body.EndDate;
+        var errors = frequency.Errors.Select(e => e.Message).Concat(Day(day)).Concat(Dates(body.StartDate, end)).ToList();
+        return errors.Count > 0 ? Result.Fail(errors) : (new Repetition(frequency.Value, body.StartDate!.Value, day), end);
     }
 
     /// <summary>One that happens once in the past would never be recorded.</summary>
@@ -54,9 +66,9 @@ internal static class ScheduledBillItems
         ? Result.Fail("Start date must be today or later for a bill that happens once")
         : Result.Ok();
 
-    private static Result<int?> Day(int? dayOfMonth) => dayOfMonth is >= Repetition.LastDay and <= Repetition.MaxDay
-        ? dayOfMonth
-        : Result.Fail($"Day of month must be between {Repetition.LastDay} and {Repetition.MaxDay}");
+    private static string[] Day(int? dayOfMonth) => dayOfMonth is null or (>= Repetition.LastDay and <= Repetition.MaxDay)
+        ? []
+        : [$"Day of month must be between {Repetition.LastDay} and {Repetition.MaxDay}"];
 
     private static string[] Dates(DateOnly? start, DateOnly? end) => (start, end) switch
     {
