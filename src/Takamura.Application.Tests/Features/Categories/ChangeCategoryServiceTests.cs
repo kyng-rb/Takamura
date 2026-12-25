@@ -24,6 +24,17 @@ public sealed class ChangeCategoryServiceTests(SqlServerFixture sql)
     }
 
     [Fact]
+    public async Task An_allocation_in_an_earlier_month_of_a_later_year_also_stops_archiving()
+    {
+        var tree = await Tree();
+        await TestMoney.Month(sql, tree.Me, tree.Budget, 2028, 1, (tree.Agua, 10m));
+
+        var refused = await Change(tree, new(tree.Casa, null, null, true, await Version(tree.Casa)));
+
+        Assert.Equal("SubCategory Agua has allocations after 2027-03; remove them first", Assert.Single(refused.Errors).Message);
+    }
+
+    [Fact]
     public async Task Archives_every_subcategory_or_none_naming_each_one_that_cannot()
     {
         var tree = await Tree();

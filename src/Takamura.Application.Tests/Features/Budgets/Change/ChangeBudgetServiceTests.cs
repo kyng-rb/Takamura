@@ -21,9 +21,11 @@ public sealed class ChangeBudgetServiceTests(SqlServerFixture sql)
 
         var renamed = await Change(me, new(budget, " Casa 2027 ", null, await Version(budget)));
         var twin = await Change(me, new(budget, "CASA 2028", null, renamed.Value.RowVersion));
+        var recased = await Change(me, new(budget, "CASA 2027", null, renamed.Value.RowVersion));
 
         Assert.Equal(("Casa 2027", BudgetRole.Owner, false), (renamed.Value.Title, renamed.Value.Role, renamed.Value.Archived));
         Assert.Equal("A budget with this title already exists", Assert.Single(twin.Errors).Message);
+        Assert.Equal("CASA 2027", recased.Value.Title);
     }
 
     [Fact]
@@ -38,6 +40,7 @@ public sealed class ChangeBudgetServiceTests(SqlServerFixture sql)
 
         Assert.True(archived.Value.Archived);
         Assert.DoesNotContain(budget, listed);
+        Assert.True(renamed.Value.Archived);
         Assert.Equal(("Viejo", false), (back.Value.Title, back.Value.Archived));
         Assert.Contains(budget, await List(me));
     }
