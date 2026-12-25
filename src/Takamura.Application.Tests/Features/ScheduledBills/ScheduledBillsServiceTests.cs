@@ -36,12 +36,14 @@ public sealed class ScheduledBillsServiceTests(SqlServerFixture sql)
     {
         var plan = await Schedules.Arrange(sql);
         await TestCategories.ArchiveSubCategory(sql, plan.Luz);
-        var bad = Schedules.Empty with { Description = "x", Currency = "EUR", Lines = [new BillLineInput(plan.Internet, 0m, null, null)], DayOfMonth = 29 };
+        var bad = Schedules.Empty with { Description = "x", Currency = "EUR", Lines = [new BillLineInput(plan.Internet, 0m, null, null)], Frequency = "monthly", DayOfMonth = 29 };
 
         var errors = (await plan.Create(bad)).Errors.Select(e => e.Message);
         var backwards = await plan.Create(plan.Claro(start: "2027-03-01", end: "2027-02-01"));
         var archived = await plan.Create(plan.Claro());
+        var daily = await plan.Create(plan.Claro(frequency: "Daily"));
 
+        Assert.Equal("Frequency must be one of: Once, Weekly, EveryTwoWeeks, Monthly, EverySixMonths, Yearly", Assert.Single(daily.Errors).Message);
         Assert.Equal(["Merchant is required", "Currency must be USD or NIO", "Amount must be greater than 0 on line 1", "Day of month must be between 0 and 28", "Start date is required"], errors);
         Assert.Equal("End date must be on or after the start date", Assert.Single(backwards.Errors).Message);
         Assert.Equal("SubCategory Luz is archived on line 2", Assert.Single(archived.Errors).Message);
@@ -85,6 +87,38 @@ public sealed class ScheduledBillsServiceTests(SqlServerFixture sql)
         Assert.IsType<PreconditionFailedError>(Assert.Single(stale.Errors));
         Assert.IsType<PreconditionRequiredError>(Assert.Single(missing.Errors));
         Assert.Equal("End date must be on or after the start date", Assert.Single(invalid.Errors).Message);
+    }
+
+    [Fact]
+    public async Task Repeats_as_often_as_asked_and_only_a_monthly_one_has_a_day()
+    {
+        var plan = await Schedules.Arrange(sql);
+
+        var weekly = await plan.Created(plan.Claro(start: "2027-01-01", frequency: "weekly"), today: "2027-01-12");
+        var yearly = (await plan.Change(weekly.Id, Schedules.Empty with { Frequency = "Yearly" }, weekly.RowVersion)).Value;
+        var noDay = await plan.Change(weekly.Id, Schedules.Empty with { Frequency = "Monthly" }, yearly.RowVersion);
+        var monthly = (await plan.Change(weekly.Id, Schedules.Empty with { Frequency = "Monthly", DayOfMonth = 0 }, yearly.RowVersion)).Value;
+
+        Assert.Equal((ScheduleFrequency.Weekly, (int?)null, TestMoney.Day("2027-01-15")), (weekly.Frequency, weekly.DayOfMonth, weekly.NextDate));
+        Assert.Equal((ScheduleFrequency.Yearly, TestMoney.Day("2028-01-01")), (yearly.Frequency, yearly.NextDate));
+        Assert.Equal("Day of month must be between 0 and 28", Assert.Single(noDay.Errors).Message);
+        Assert.Equal((ScheduleFrequency.Monthly, 0, TestMoney.Day("2027-01-31")), (monthly.Frequency, monthly.DayOfMonth, monthly.NextDate));
+    }
+
+    [Fact]
+    public async Task One_that_happens_once_cannot_be_in_the_past_and_has_no_end_date()
+    {
+        var plan = await Schedules.Arrange(sql);
+
+        var past = await plan.Create(plan.Claro(start: "2027-01-04", frequency: "Once"));
+        var once = await plan.Created(plan.Claro(start: "2027-01-05", end: "2027-01-01", frequency: "Once"));
+        var moved = await plan.Change(once.Id, Schedules.Empty with { StartDate = TestMoney.Day("2027-01-04") }, once.RowVersion);
+        var repeating = (await plan.Change(once.Id, Schedules.Empty with { Frequency = "Weekly" }, once.RowVersion)).Value;
+
+        Assert.Equal("Start date must be today or later for a bill that happens once", Assert.Single(past.Errors).Message);
+        Assert.Equal("Start date must be today or later for a bill that happens once", Assert.Single(moved.Errors).Message);
+        Assert.Equal((TestMoney.Day("2027-01-05"), (DateOnly?)null, ScheduleState.Active), (once.NextDate, once.EndDate, once.State));
+        Assert.Null(repeating.EndDate);
     }
 
     [Fact]

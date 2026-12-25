@@ -18,7 +18,7 @@ public static class ScheduledBillsEndpoints
         budgetSchedules.MapPost(string.Empty, async (int budgetId, ScheduledBillBody body, CreateScheduledBillService service, CancellationToken cancellationToken) =>
                 (await service.Handle(new CreateScheduledBillInput(budgetId, body), cancellationToken)).ToCreated(schedule => $"/api/scheduled-bills/{schedule.Id}"))
             .WithName("CreateScheduledBill")
-            .WithSummary("Schedule a fixed bill to be recorded on its day every month")
+            .WithSummary("Schedule a bill to be recorded once, or again every week, two weeks, month, six months or year")
             .Produces<ScheduledBillItem>(StatusCodes.Status201Created)
             .ProducesBudgetProblems();
         budgetSchedules.MapGet(string.Empty, async (int budgetId, ListScheduledBillsService service, CancellationToken cancellationToken) =>

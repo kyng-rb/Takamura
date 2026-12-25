@@ -10,7 +10,7 @@ namespace Takamura.Application.Features.ScheduledBills;
 
 /// <summary>The definition as UC-030 receives it; changing it (PATCH) keeps every field left out (null).</summary>
 public sealed record ScheduledBillBody(
-    string? Merchant, string? Description, string? Currency, IReadOnlyList<BillLineInput>? Lines, int? DayOfMonth, DateOnly? StartDate, DateOnly? EndDate);
+    string? Merchant, string? Description, string? Currency, IReadOnlyList<BillLineInput>? Lines, string? Frequency, int? DayOfMonth, DateOnly? StartDate, DateOnly? EndDate);
 
 /// <summary>A line as saved, in the schedule's currency.</summary>
 public sealed record ScheduledLine(int Position, int SubCategoryId, string SubCategory, string? Description, decimal? Quantity, decimal Amount);
@@ -23,7 +23,8 @@ public sealed record ScheduledBillItem(
     Currency Currency,
     IReadOnlyList<ScheduledLine> Lines,
     decimal OriginalTotal,
-    int DayOfMonth,
+    ScheduleFrequency Frequency,
+    int? DayOfMonth,
     DateOnly StartDate,
     DateOnly? EndDate,
     DateOnly NextDate,
@@ -41,13 +42,21 @@ internal static class ScheduledBillItems
     public static Result<ScheduleDraft> Validate(ScheduledBillBody body)
     {
         var bill = BillDrafts.Content(body.Merchant, body.Description, body.Currency, body.Lines);
-        var errors = bill.Errors.Select(e => e.Message).Concat(Day(body.DayOfMonth)).Concat(Dates(body.StartDate, body.EndDate)).ToList();
-        return errors.Count > 0 ? Result.Fail(errors) : new ScheduleDraft(bill.Value, body.DayOfMonth!.Value, body.StartDate!.Value, body.EndDate);
+        var frequency = EnumNames.Parse<ScheduleFrequency>(body.Frequency, "Frequency");
+        var day = frequency is { IsSuccess: true, Value: ScheduleFrequency.Monthly } ? Day(body.DayOfMonth) : Result.Ok<int?>(null);
+        var end = frequency is { IsSuccess: true, Value: ScheduleFrequency.Once } ? null : body.EndDate;
+        var errors = new IResultBase[] { bill, frequency, day }.SelectMany(r => r.Errors).Select(e => e.Message).Concat(Dates(body.StartDate, end)).ToList();
+        return errors.Count > 0 ? Result.Fail(errors) : new ScheduleDraft(bill.Value, new Repetition(frequency.Value, body.StartDate!.Value, day.Value), end);
     }
 
-    private static string[] Day(int? dayOfMonth) => dayOfMonth is >= ScheduleDays.LastDay and <= ScheduleDays.MaxDay
-        ? []
-        : [$"Day of month must be between {ScheduleDays.LastDay} and {ScheduleDays.MaxDay}"];
+    /// <summary>One that happens once in the past would never be recorded.</summary>
+    public static Result NotPast(Repetition repeats, DateOnly today) => repeats.Frequency == ScheduleFrequency.Once && repeats.StartDate < today
+        ? Result.Fail("Start date must be today or later for a bill that happens once")
+        : Result.Ok();
+
+    private static Result<int?> Day(int? dayOfMonth) => dayOfMonth is >= Repetition.LastDay and <= Repetition.MaxDay
+        ? dayOfMonth
+        : Result.Fail($"Day of month must be between {Repetition.LastDay} and {Repetition.MaxDay}");
 
     private static string[] Dates(DateOnly? start, DateOnly? end) => (start, end) switch
     {
@@ -74,7 +83,7 @@ internal static class ScheduledBillItems
     {
         var lines = s.Lines.OrderBy(l => l.Position).Select(l => new ScheduledLine(l.Position, l.SubCategoryId, names[l.SubCategoryId], l.Description, l.Quantity, l.OriginalAmount)).ToList();
         return new ScheduledBillItem(
-            s.Id, s.Merchant, s.Description, s.Currency, lines, lines.Sum(l => l.Amount), s.DayOfMonth, s.StartDate, s.EndDate, s.NextDate, s.State, s.LastError,
+            s.Id, s.Merchant, s.Description, s.Currency, lines, lines.Sum(l => l.Amount), s.Frequency, s.DayOfMonth, s.StartDate, s.EndDate, s.NextDate, s.State, s.LastError,
             new Author(s.AuthorUserId, authors[s.AuthorUserId]), RowVersions.Format(s.RowVersion));
     }
 }

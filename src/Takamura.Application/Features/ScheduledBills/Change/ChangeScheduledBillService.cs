@@ -24,7 +24,8 @@ public sealed class ChangeScheduledBillService(TakamuraDbContext db, BudgetAcces
     private async Task<Result> Change(ScheduledBill schedule, ScheduledBillBody body, CancellationToken cancellationToken)
     {
         await db.Entry(schedule).Collection(s => s.Lines).LoadAsync(cancellationToken);
-        var draft = ScheduledBillItems.Validate(Merged(schedule, body));
+        var draft = ScheduledBillItems.Validate(Merged(schedule, body))
+            .Bind(d => (schedule.IsOnceOn(d.Repeats.StartDate) ? Result.Ok() : ScheduledBillItems.NotPast(d.Repeats, Calendar.Today(time))).ToResult(d));
         if (draft.IsFailed)
         {
             return draft.ToResult();
@@ -52,5 +53,5 @@ public sealed class ChangeScheduledBillService(TakamuraDbContext db, BudgetAcces
     };
 
     private static ScheduledBillBody Repeating(ScheduledBill s, ScheduledBillBody body) =>
-        new(null, null, null, null, body.DayOfMonth ?? s.DayOfMonth, body.StartDate ?? s.StartDate, body.EndDate ?? s.EndDate);
+        new(null, null, null, null, body.Frequency ?? s.Frequency.ToString(), body.DayOfMonth ?? s.DayOfMonth, body.StartDate ?? s.StartDate, body.EndDate ?? s.EndDate);
 }

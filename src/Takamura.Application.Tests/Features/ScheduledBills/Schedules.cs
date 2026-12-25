@@ -25,9 +25,9 @@ internal sealed record Schedules(SqlServerFixture Sql, int Me, int Budget, int L
         return new Schedules(sql, me, budget, subs[0], subs[1]);
     }
 
-    public ScheduledBillBody Claro(int day = 10, string start = "2027-01-01", string? end = null, string? currency = null) => new(
+    public ScheduledBillBody Claro(int day = 10, string start = "2027-01-01", string? end = null, string? currency = null, string frequency = "Monthly") => new(
         "Claro", "Internet y teléfono", currency, [new BillLineInput(Internet, 30m, "Fibra", null), new BillLineInput(Luz, 12.5m, null, 2m)],
-        day, TestMoney.Day(start), end is null ? null : TestMoney.Day(end));
+        frequency, day, TestMoney.Day(start), end is null ? null : TestMoney.Day(end));
 
     public Task<Result<ScheduledBillItem>> Create(ScheduledBillBody body, string today = "2027-01-05", int? userId = null) =>
         Run(Sql, userId ?? Me, (db, access, _) => new CreateScheduledBillService(db, access, TestUsers.SignedIn(userId ?? Me), At(today)).Handle(new CreateScheduledBillInput(Budget, body), CancellationToken.None));
@@ -66,7 +66,7 @@ internal sealed record Schedules(SqlServerFixture Sql, int Me, int Budget, int L
             .Select(b => (b.Date, b.Merchant, b.CreatedByUserId, b.Total))];
     }
 
-    public static ScheduledBillBody Empty => new(null, null, null, null, null, null, null);
+    public static ScheduledBillBody Empty => new(null, null, null, null, null, null, null, null);
 
     // Noon in GMT-6 on the given day.
     private static TestTime At(string day) => TestTime.At($"{day}T18:00:00Z");

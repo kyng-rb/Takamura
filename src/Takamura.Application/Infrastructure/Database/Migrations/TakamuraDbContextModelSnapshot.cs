@@ -16,7 +16,7 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225000726_AddBillImages";
+    public override string LastMigrationId => "20261225003037_AddScheduleFrequency";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -835,7 +835,7 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("varchar(3)")
                     .HasColumnName("CurrencyCode");
 
-                b.Property<int>("DayOfMonth")
+                b.Property<int?>("DayOfMonth")
                     .HasColumnType("int");
 
                 b.Property<string>("Description")
@@ -845,6 +845,13 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateOnly?>("EndDate")
                     .HasColumnType("date");
+
+                b.Property<string>("Frequency")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(20)")
+                    .HasDefaultValue("Monthly");
 
                 b.Property<string>("LastError")
                     .HasMaxLength(300)
@@ -889,7 +896,7 @@ partial class TakamuraDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("ScheduledBills", t =>
                     {
-                        t.HasCheckConstraint("CK_ScheduledBills_DayOfMonth", "[DayOfMonth] BETWEEN 0 AND 28");
+                        t.HasCheckConstraint("CK_ScheduledBills_DayOfMonth", "([Frequency] = 'Monthly' AND [DayOfMonth] IS NOT NULL AND [DayOfMonth] BETWEEN 0 AND 28) OR ([Frequency] <> 'Monthly' AND [DayOfMonth] IS NULL)");
                     });
             });
 

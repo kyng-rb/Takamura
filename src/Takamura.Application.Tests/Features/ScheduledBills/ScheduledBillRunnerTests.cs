@@ -74,6 +74,51 @@ public sealed class ScheduledBillRunnerTests(SqlServerFixture sql)
     }
 
     [Fact]
+    public async Task Records_every_two_weeks_from_its_first_day()
+    {
+        var plan = await Schedules.Arrange(sql);
+        var claro = await plan.Created(plan.Claro(start: "2027-01-08", frequency: "EveryTwoWeeks"));
+
+        await plan.RunDue("2027-02-06");
+
+        Assert.Equal([TestMoney.Day("2027-01-08"), TestMoney.Day("2027-01-22"), TestMoney.Day("2027-02-05")], (await plan.Bills(claro.Id)).Select(b => b.Date));
+    }
+
+    [Fact]
+    public async Task One_that_happens_once_is_recorded_once_and_editing_it_later_does_not_bring_it_back()
+    {
+        var plan = await Schedules.Arrange(sql);
+        var once = await plan.Created(plan.Claro(start: "2027-01-20", frequency: "Once"));
+
+        await plan.RunDue("2027-01-19");
+        var early = await plan.Bills(once.Id);
+        await plan.RunDue("2027-02-01");
+        var done = (await plan.Retrieve(once.Id)).Value;
+        var edited = (await plan.Change(once.Id, Schedules.Empty with { Merchant = "Tigo" }, done.RowVersion, today: "2027-02-01")).Value;
+        await plan.RunDue("2027-03-01");
+
+        Assert.Empty(early);
+        Assert.Equal((ScheduleState.Ended, ScheduleState.Ended), (done.State, edited.State));
+        Assert.Equal(TestMoney.Day("2027-01-20"), Assert.Single(await plan.Bills(once.Id)).Date);
+    }
+
+    [Fact]
+    public async Task One_that_happens_once_and_was_paused_is_recorded_on_its_day_when_it_resumes()
+    {
+        var plan = await Schedules.Arrange(sql);
+        var once = await plan.Created(plan.Claro(start: "2027-01-20", frequency: "Once"));
+        await TestCategories.ArchiveSubCategory(sql, plan.Luz);
+        await plan.RunDue("2027-01-20");
+        var paused = (await plan.Retrieve(once.Id)).Value;
+
+        var resumed = (await plan.Change(once.Id, Schedules.Empty with { Lines = [new(plan.Internet, 30m, null, null)] }, paused.RowVersion, today: "2027-02-10")).Value;
+        await plan.RunDue("2027-02-10");
+
+        Assert.Equal((ScheduleState.Paused, ScheduleState.Active), (paused.State, resumed.State));
+        Assert.Equal(TestMoney.Day("2027-01-20"), Assert.Single(await plan.Bills(once.Id)).Date);
+    }
+
+    [Fact]
     public async Task An_archived_budget_pauses_and_a_bill_already_recorded_for_the_day_is_not_recorded_again()
     {
         var archived = await Schedules.Arrange(sql);

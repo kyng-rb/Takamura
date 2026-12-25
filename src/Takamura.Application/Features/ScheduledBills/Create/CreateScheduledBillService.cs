@@ -14,7 +14,7 @@ public sealed class CreateScheduledBillService(TakamuraDbContext db, BudgetAcces
 {
     public async Task<Result<ScheduledBillItem>> Handle(CreateScheduledBillInput input, CancellationToken cancellationToken)
     {
-        var draft = ScheduledBillItems.Validate(input.Body);
+        var draft = ScheduledBillItems.Validate(input.Body).Bind(d => ScheduledBillItems.NotPast(d.Repeats, Calendar.Today(time)).ToResult(d));
         var allowed = draft.IsFailed ? draft.ToResult() : await access.CanWrite(input.BudgetId, cancellationToken);
         return allowed.IsFailed ? allowed : await Create(input.BudgetId, draft.Value, cancellationToken);
     }

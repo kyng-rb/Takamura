@@ -4,6 +4,7 @@ using Takamura.Application.Common;
 using Takamura.Application.Features.Balances;
 using Takamura.Application.Features.Budgets;
 using Takamura.Application.Features.ExchangeRates;
+using Takamura.Application.Features.ScheduledBills;
 using Takamura.Application.Features.SinkingFunds;
 using Takamura.Application.Features.SinkingFunds.RetrieveProgress;
 using Takamura.Application.Infrastructure.Database;
@@ -91,7 +92,8 @@ public sealed class RetrieveHealthService(TakamuraDbContext db, BudgetAccess acc
     private async Task<HealthCheck> SchedulesHealthy(int budgetId, CancellationToken cancellationToken)
     {
         var paused = await db.ScheduledBills.AsNoTracking()
-            .Where(s => s.BudgetId == budgetId && s.LastError != null && (s.EndDate == null || s.NextDate <= s.EndDate))
+            .Where(s => s.BudgetId == budgetId && s.LastError != null)
+            .Where(ScheduledBill.NotEnded)
             .OrderBy(s => s.Merchant).ThenBy(s => s.Id)
             .Select(s => new HealthItem(s.Id, s.Merchant, null))
             .ToListAsync(cancellationToken);

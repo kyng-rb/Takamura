@@ -33,7 +33,8 @@ public sealed class ScheduledBillRunner(IServiceScopeFactory scopes, TimeProvide
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TakamuraDbContext>();
         var due = await db.ScheduledBills.IgnoreQueryFilters([TakamuraDbContext.MembershipFilter])
-            .Where(s => s.LastError == null && s.NextDate <= today && (s.EndDate == null || s.NextDate <= s.EndDate))
+            .Where(s => s.LastError == null && s.NextDate <= today)
+            .Where(ScheduledBill.NotEnded)
             .OrderBy(s => s.Id)
             .Select(s => new { s.Id, s.AuthorUserId })
             .ToListAsync(cancellationToken);

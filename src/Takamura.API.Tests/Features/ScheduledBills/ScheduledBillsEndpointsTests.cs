@@ -19,12 +19,12 @@ public sealed class ScheduledBillsEndpointsTests(SqlServerFixture sql) : IDispos
         var (me, budget) = await TestServices.OwnBudget(sql);
         var (_, subs) = await TestCategories.Create(sql, me, budget, "Servicios", 1, ("Internet", SubCategoryType.Regular));
         var client = await _api.CreateClient(sql, me);
-        var body = new { merchant = "Claro", description = "Fibra", lines = new[] { new { subCategoryId = subs[0], amount = 30 } }, dayOfMonth = 0, startDate = "2030-01-01" };
+        var body = new { merchant = "Claro", description = "Fibra", lines = new[] { new { subCategoryId = subs[0], amount = 30 } }, frequency = "Monthly", dayOfMonth = 0, startDate = "2030-01-01" };
 
         var created = await client.PostAsJsonAsync(new Uri($"/api/budgets/{budget}/scheduled-bills", UriKind.Relative), body);
         var bad = await client.PostAsJsonAsync(new Uri($"/api/budgets/{budget}/scheduled-bills", UriKind.Relative), body with { dayOfMonth = 31 });
         var one = await client.GetAsync(created.Headers.Location);
-        var changed = await client.Send(HttpMethod.Patch, created.Headers.Location!, one.Headers.ETag!.Tag, new { dayOfMonth = 15 });
+        var changed = await client.Send(HttpMethod.Patch, created.Headers.Location!, one.Headers.ETag!.Tag, new { frequency = "Weekly" });
         var list = await client.GetFromJsonAsync<JsonElement>(new Uri($"/api/budgets/{budget}/scheduled-bills", UriKind.Relative));
         var deleted = await client.Send(HttpMethod.Delete, created.Headers.Location!, changed.Headers.ETag!.Tag);
         var history = await client.GetFromJsonAsync<JsonElement>(new Uri($"/api/budgets/{budget}/history?entity=ScheduledBill", UriKind.Relative));
@@ -33,7 +33,7 @@ public sealed class ScheduledBillsEndpointsTests(SqlServerFixture sql) : IDispos
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         Assert.Equal(("2030-01-31", "Active", "USD"), (schedule.GetProperty("nextDate").GetString(), schedule.GetProperty("state").GetString(), schedule.GetProperty("currency").GetString()));
         await ProblemAssert.Is(bad, HttpStatusCode.BadRequest, "Day of month must be between 0 and 28");
-        Assert.Equal("2030-01-15", (await changed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("nextDate").GetString());
+        Assert.Equal("2030-01-01", (await changed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("nextDate").GetString());
         Assert.Equal("Internet", list[0].GetProperty("lines")[0].GetProperty("subCategory").GetString());
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(created.Headers.Location)).StatusCode);
@@ -49,7 +49,7 @@ public sealed class ScheduledBillsEndpointsTests(SqlServerFixture sql) : IDispos
         var client = await _api.CreateClient(sql, me);
         var created = await client.PostAsJsonAsync(
             new Uri($"/api/budgets/{budget}/scheduled-bills", UriKind.Relative),
-            new { merchant = "Disnorte", description = "Luz", lines = new[] { new { subCategoryId = subs[0], amount = 25 } }, dayOfMonth = 1, startDate = "2020-01-01" });
+            new { merchant = "Disnorte", description = "Luz", lines = new[] { new { subCategoryId = subs[0], amount = 25 } }, frequency = "Monthly", dayOfMonth = 1, startDate = "2020-01-01" });
         var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
         await using (var db = sql.CreateContext(TestUsers.SignedIn(me)))
         {
