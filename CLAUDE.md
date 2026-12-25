@@ -62,6 +62,7 @@ SQL Server runs in Docker for development and smoke tests; nothing touches Azure
 ```bash
 colima start --vm-type vz --vz-rosetta              # Apple Silicon: SQL Server is x86-only and needs Rosetta
 docker start takamura-sql-pruebas                   # test database: mssql/server:2022-latest on port 1434, volume takamura-pruebas-data
+docker start takamura-azurite                       # bill images (DEC-026): Blob Storage emulator on port 10000, volume takamura-azurite-data
 docker start takamura-sql                           # previous container, port 1433
 set -a; . ./.env; set +a                            # .env (gitignored): local SA password and connection-string env vars
 ```
@@ -69,11 +70,12 @@ set -a; . ./.env; set +a                            # .env (gitignored): local S
 - **`TakamuraPruebas`** (container `takamura-sql-pruebas`, port 1434) is the local test database: the API and `dotnet ef` use it (`.env` points `TakamuraConnectionString` and `ConnectionStrings__TakamuraConnectionString` at it). Its data lives in the named volume `takamura-pruebas-data` and survives restarts and removing the container; it is seeded with test budgets and is where records created through the API are kept. Never delete the volume without the user asking. `artifacts/seed/seed.py` (local only, gitignored: it carries the owner's real 2026 bills) recreates the three seeded budgets through the API on an empty database and skips any that exist.
 - **`TakamuraNekotaCamp`** (container `takamura-sql`, port 1433) was NekotaCamp's first local database, used for smoke tests until 2026-12-22. `.env` keeps its string as `TakamuraNekotaCampConnectionString`.
 - **`Takamura`** in `takamura-sql` is the previous version's database with mock data. Don't use it and don't change it.
-- Tests never use these containers: Testcontainers starts a throwaway SQL Server per test run.
+- **`takamura-azurite`** holds the files of the bill images of `TakamuraPruebas` (`.env` points `ConnectionStrings__TakamuraImages` at it). Never delete its volume without the user asking, and never point another database at it: the daily cleanup would delete these files. To create it: `docker run -d --name takamura-azurite -p 127.0.0.1:10000:10000 -v takamura-azurite-data:/data mcr.microsoft.com/azure-storage/azurite:latest azurite-blob --blobHost 0.0.0.0 --location /data`.
+- Tests never use these containers: Testcontainers starts a throwaway SQL Server and Azurite per test run.
 
 ## Config & secrets
 
-- API connection string key: `ConnectionStrings:TakamuraConnectionString`. Locally in `src/Takamura.API/appsettings.Development.json` (gitignored). Never print, copy, or commit it.
+- API connection string keys: `ConnectionStrings:TakamuraConnectionString` and `ConnectionStrings:TakamuraImages` (Blob Storage). Locally in `src/Takamura.API/appsettings.Development.json` (gitignored). Never print, copy, or commit it.
 - **Databases (DEC-011, DEC-014):** NekotaCamp starts on a **new, empty database** with no data migrated; the first budget month is January 2027. For now it is the local `TakamuraPruebas`; its Azure sibling comes later. The **previous Azure database must never be touched**. `appsettings.Development.json` holds no connection string any more: the API takes it from `.env`, so load `.env` before `dotnet run`.
 - The `develop` branch still has the previous version's deploy workflow. Don't push to `develop`/`master` without the user asking.
 
