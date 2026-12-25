@@ -26,6 +26,30 @@ it('assigns to several envelopes at once, sending only what changed with its ver
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
 
+it('keeps a note with an assignment', async () => {
+  const { user, writes } = renderApp(at, { 'PUT /budgets/7/allocations': saved });
+  await user.click(await screen.findByRole('button', { name: 'Assign money' }));
+  const form = await screen.findByRole('dialog', { name: /Assign February 2027/ });
+  await user.type(await within(form).findByRole('textbox', { name: 'Note for Supermercado' }), 'Feria');
+  await user.click(within(form).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(writes()).toHaveLength(1));
+  expect(writes()[0]!.body).toEqual({ year: 2027, month: 2, allocations: [{ subCategoryId: 21, amount: 400, description: 'Feria', rowVersion: 'a21' }] });
+});
+
+it('copies the month chosen, with sinking funds as chosen', async () => {
+  const { user, writes } = renderApp(at, { 'POST /budgets/7/copy-allocations': { created: [], skipped: [], monthBudget: 0, leftToAssign: 0 } });
+  await user.click(await screen.findByRole('button', { name: 'Copy a month' }));
+  const form = await screen.findByRole('dialog', { name: 'Copy into February 2027' });
+  await user.click(within(form).getByRole('button', { name: 'Copy from: January 2027' }));
+  await user.click(await screen.findByRole('button', { name: 'Previous year' }));
+  await user.click(screen.getByRole('button', { name: 'December 2026' }));
+  await user.click(within(form).getByRole('combobox', { name: 'Sinking funds' }));
+  await user.click(await screen.findByRole('option', { name: 'The amount they had' }));
+  await user.click(within(form).getByRole('button', { name: 'Copy' }));
+  await waitFor(() => expect(writes()).toHaveLength(1));
+  expect(writes()[0]!.body).toEqual({ fromYear: 2026, fromMonth: 12, toYear: 2027, toMonth: 2, sinkingFunds: 'Copy' });
+});
+
 it('covers an overspent envelope from another one in a single change', async () => {
   const { user, writes } = renderApp(at, { 'PUT /budgets/7/allocations': saved });
   await user.click(await screen.findByRole('button', { name: 'Cover it' }));

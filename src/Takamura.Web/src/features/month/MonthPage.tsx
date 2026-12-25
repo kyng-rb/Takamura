@@ -1,5 +1,4 @@
 import { Button } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { CopyIcon, LockSimpleIcon, LockSimpleOpenIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -8,13 +7,14 @@ import { api, ifMatch, read, type Schemas } from '../../api/client';
 import { queries, useWrite } from '../../api/queries';
 import { useBudget } from '../../app/budget-context';
 import { formatMoney } from '../../lib/money';
-import { formatMonth, shiftMonth } from '../../lib/month';
+import { formatMonth } from '../../lib/month';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Envelope } from '../../ui/Envelope';
 import { MonthSwitcher } from '../../ui/MonthSwitcher';
 import { Empty, Loaded, Page, Stats } from '../../ui/Page';
 import { CategoryIcon } from '../../ui/Picture';
 import { AssignForm } from './AssignForm';
+import { CopyForm } from './CopyForm';
 import { CoverForm } from './CoverForm';
 import { EnvelopeForm } from './EnvelopeForm';
 import { MonthBudgetForm } from './MonthBudgetForm';
@@ -152,16 +152,12 @@ function Envelopes({ categories, onOpen }: { categories: Schemas['CategoryBalanc
 }
 
 function MonthActions({ part }: { part: Schemas['MonthPart'] }) {
-  const { budgetId, month } = useBudget();
-  const before = shiftMonth(month, -1);
+  const { month } = useBudget();
   const header = ifMatch(part.rowVersion);
   const path = { monthBudgetId: part.monthBudgetId ?? 0 };
   const closeMonth = useWrite(() => read(api.POST('/api/months/{monthBudgetId}/close', { params: { path, header } })), { done: `${formatMonth(month)} closed` });
   const reopen = useWrite(() => read(api.POST('/api/months/{monthBudgetId}/reopen', { params: { path, header } })), { done: `${formatMonth(month)} reopened` });
-  const copy = useWrite(
-    () => read(api.POST('/api/budgets/{budgetId}/copy-allocations', { params: { path: { budgetId } }, body: { fromYear: before.year, fromMonth: before.month, toYear: month.year, toMonth: month.month } })),
-    { onDone: ({ created, skipped }) => notifications.show({ message: `${created.length} envelopes filled${skipped.length > 0 ? `, ${skipped.length} left as they were` : ''}` }) },
-  );
+  const [copying, setCopying] = useState(false);
 
   if (part.state === 'Closed') {
     return (
@@ -172,17 +168,8 @@ function MonthActions({ part }: { part: Schemas['MonthPart'] }) {
   }
   return (
     <div className="row">
-      <ConfirmButton
-        tone="solid"
-        title={`Copy ${formatMonth(before)}?`}
-        body={`Envelopes without money in ${formatMonth(month)} get what they had in ${formatMonth(before)}. Sinking funds get their suggested amount. Nothing already assigned changes.`}
-        confirm="Copy"
-        onConfirm={() => copy.mutate(undefined)}
-        loading={copy.isPending}
-        leftSection={<CopyIcon size={18} aria-hidden />}
-      >
-        Copy {formatMonth(before)}
-      </ConfirmButton>
+      <Button variant="default" leftSection={<CopyIcon size={18} aria-hidden />} onClick={() => setCopying(true)}>Copy a month</Button>
+      {copying && <CopyForm onClose={() => setCopying(false)} />}
       {part.state === 'Open' && (
         <ConfirmButton
           tone="solid"

@@ -1,5 +1,7 @@
 .left { position: sticky; top: 60px; z-index: 2; padding: 12px 18px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 20px; font-weight: 700; }
 .left[data-over] { background: var(--danger); color: var(--on-danger); }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.note { flex: 0 1 220px; }
 .amount { width: 132px; }
 .amount input { text-align: right; }
+@media (max-width: 620px) { .note { order: 1; flex-basis: 100%; } }

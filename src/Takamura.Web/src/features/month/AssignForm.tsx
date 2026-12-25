@@ -1,4 +1,4 @@
-import { Button } from '@mantine/core';
+import { Button, TextInput } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { queries } from '../../api/queries';
@@ -15,14 +15,17 @@ import { useAllocations } from './use-allocations';
 /** Every envelope of the month in one form, with what is left to assign as it is typed (UC-019). */
 export function AssignForm({ leftToAssign, onClose }: { leftToAssign: number; onClose: () => void }) {
   const { budgetId, month, tree, envelopes } = useBudget();
-  const { query, save, assigned } = useAllocations({ done: 'Money assigned', onDone: onClose });
+  const { query, save, assigned, note } = useAllocations({ done: 'Money assigned', onDone: onClose });
   const funds = useQuery(queries.funds(budgetId, month));
   const suggested = new Map(funds.data?.funds.map((fund) => [fund.subCategoryId, fund.suggestedContribution ?? 0]));
   const [typed, setTyped] = useState<Record<number, Typed>>({});
+  const [notes, setNotes] = useState<Record<number, string>>({});
 
-  const changes = Object.entries(typed)
-    .map(([id, value]) => ({ subCategoryId: Number(id), amount: typedNumber(value) ?? 0 }))
-    .filter(({ subCategoryId, amount }) => amount !== assigned(subCategoryId));
+  const amountOf = (id: number) => (typed[id] === undefined ? assigned(id) : (typedNumber(typed[id]) ?? 0));
+  const noteOf = (id: number) => notes[id] ?? note(id);
+  const changes = [...envelopes.keys()]
+    .filter((id) => amountOf(id) !== assigned(id) || noteOf(id) !== note(id))
+    .map((id) => ({ subCategoryId: id, amount: amountOf(id), description: notes[id] }));
   const left = sumMoney([leftToAssign, ...changes.map(({ subCategoryId, amount }) => assigned(subCategoryId) - amount)]);
   const type = (id: number, value: Typed) => setTyped((before) => ({ ...before, [id]: value }));
 
@@ -64,6 +67,7 @@ export function AssignForm({ leftToAssign, onClose }: { leftToAssign: number; on
                           Use {formatMoney(suggestion)}
                         </Button>
                       )}
+                      <TextInput className={classes.note} aria-label={`Note for ${sub.description}`} placeholder="Note" value={noteOf(sub.id)} onChange={(event) => { const { value } = event.currentTarget; setNotes((before) => ({ ...before, [sub.id]: value })); }} />
                       <MoneyInput id={`assign-${sub.id}`} className={classes.amount} value={amount} onChange={(value) => type(sub.id, value)} onFocus={(event) => event.currentTarget.select()} />
                     </div>
                   );
