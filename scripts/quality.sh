@@ -8,7 +8,8 @@ out=artifacts/quality
 
 crap() {
   rm -rf artifacts/coverage "$out/coverage"
-  dotnet test src/Takamura.sln --settings src/coverlet.runsettings \
+  # One project at a time (-m:1): each starts its own SQL Server, and two at once can run Docker out of memory.
+  dotnet test src/Takamura.sln -m:1 --settings src/coverlet.runsettings \
     --collect:"XPlat Code Coverage" --results-directory artifacts/coverage
   dotnet tool run reportgenerator -reports:"artifacts/coverage/**/coverage.cobertura.xml" \
     -targetdir:"$out/coverage" -reporttypes:"Cobertura;Html;TextSummary"
