@@ -56,6 +56,31 @@ public sealed class BudgetsEndpointsTests(SqlServerFixture sql) : IDisposable
         Assert.Equal(created.GetProperty("rowVersion").GetString(), read.Headers.ETag?.Tag.Trim('"'));
     }
 
+    [Theory]
+    [InlineData(null, 2)]
+    [InlineData(0, 0)]
+    [InlineData(7, 7)]
+    public async Task A_budget_is_created_with_the_healthy_range_sent_or_2(int? sent, int expected)
+    {
+        var client = await SignedIn();
+
+        var created = await (await client.PostAsJsonAsync(Budgets, new { title = "Casa", healthyRangePercent = sent })).Content.ReadFromJsonAsync<JsonElement>();
+        var read = await client.GetFromJsonAsync<JsonElement>(new Uri($"/api/budgets/{created.GetProperty("id").GetInt32()}", UriKind.Relative));
+
+        Assert.Equal((expected, expected), (created.GetProperty("healthyRangePercent").GetInt32(), read.GetProperty("healthyRangePercent").GetInt32()));
+    }
+
+    [Fact]
+    public async Task A_budget_is_not_created_with_a_healthy_range_out_of_bounds()
+    {
+        var client = await SignedIn();
+
+        var response = await client.PostAsJsonAsync(Budgets, new { title = "Casa", healthyRangePercent = 101 });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("Healthy range must be between 0 and 100", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString());
+    }
+
     [Fact]
     public async Task The_healthy_range_is_changed_and_read_back()
     {

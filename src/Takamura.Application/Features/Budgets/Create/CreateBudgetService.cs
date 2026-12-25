@@ -7,9 +7,9 @@ using Takamura.Application.Infrastructure.Database;
 
 namespace Takamura.Application.Features.Budgets.Create;
 
-public sealed record CreateBudgetInput(string? Title, int? CopyCategoriesFromBudgetId = null);
+public sealed record CreateBudgetInput(string? Title, int? CopyCategoriesFromBudgetId = null, int? HealthyRangePercent = null);
 
-public sealed record CreateBudgetOutput(int Id, string Title, BudgetRole Role, bool Archived, string RowVersion) : IVersioned;
+public sealed record CreateBudgetOutput(int Id, string Title, BudgetRole Role, bool Archived, int HealthyRangePercent, string RowVersion) : IVersioned;
 
 /// <summary>UC-013: a new budget owned by the caller, optionally with the active category tree of another of their budgets (A1).</summary>
 public sealed class CreateBudgetService(TakamuraDbContext db, ICurrentUser currentUser)
@@ -19,12 +19,14 @@ public sealed class CreateBudgetService(TakamuraDbContext db, ICurrentUser curre
     public async Task<Result<CreateBudgetOutput>> Handle(CreateBudgetInput input, CancellationToken cancellationToken)
     {
         var title = Text.Required(input.Title, "Title", Budget.MaxTitleLength);
-        if (title.IsFailed)
+        var valid = Result.Merge(title.ToResult(), Budget.ValidateHealthyRange(input.HealthyRangePercent));
+        if (valid.IsFailed)
         {
-            return title.ToResult();
+            return valid;
         }
 
         var budget = Budget.Create(title.Value, currentUser.Id);
+        budget.SetHealthyRange(input.HealthyRangePercent ?? Budget.DefaultHealthyRangePercent);
         db.Budgets.Add(budget);
         var copied = await CopyCategories(input.CopyCategoriesFromBudgetId, budget, cancellationToken);
         if (copied.IsFailed)
@@ -33,7 +35,7 @@ public sealed class CreateBudgetService(TakamuraDbContext db, ICurrentUser curre
         }
 
         return await db.TrySaveUnique(cancellationToken)
-            ? new CreateBudgetOutput(budget.Id, budget.Title, BudgetRole.Owner, budget.IsArchived, RowVersions.Format(budget.RowVersion))
+            ? new CreateBudgetOutput(budget.Id, budget.Title, BudgetRole.Owner, budget.IsArchived, budget.HealthyRangePercent, RowVersions.Format(budget.RowVersion))
             : Result.Fail(Duplicate);
     }
 

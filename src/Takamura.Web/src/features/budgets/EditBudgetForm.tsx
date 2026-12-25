@@ -1,10 +1,11 @@
-import { NumberInput, Switch, TextInput } from '@mantine/core';
+import { Switch, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import { api, ifMatch, read, type Schemas } from '../../api/client';
 import { useWrite } from '../../api/queries';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { typedNumber, type Typed } from '../../ui/fields';
 import { FormModal } from '../../ui/FormModal';
+import { HealthyRangeInput } from './HealthyRangeInput';
 
 /** What the owner can change of a budget (UC-015). `onDeleted` is for a screen that can't outlive it. */
 export function EditBudgetForm({ budget, onClose, onDeleted = onClose }: { budget: Schemas['BudgetSummary']; onClose: () => void; onDeleted?: () => void }) {
@@ -26,7 +27,7 @@ export function EditBudgetForm({ budget, onClose, onDeleted = onClose }: { budge
       }
     >
       <TextInput label="Title" value={title} onChange={(event) => setTitle(event.currentTarget.value)} data-autofocus />
-      <NumberInput label="Healthy range" description="How far from what was assigned spending can land, over or under, and still show as on target." suffix="%" allowDecimal={false} value={range} onChange={setRange} />
+      <HealthyRangeInput value={range} onChange={setRange} />
       <Switch label="Archived" description="Everyone can still read it, and nobody can change it." checked={archived} onChange={(event) => setArchived(event.currentTarget.checked)} />
     </FormModal>
   );

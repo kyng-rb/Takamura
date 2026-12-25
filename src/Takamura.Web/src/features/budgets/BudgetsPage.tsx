@@ -6,10 +6,12 @@ import { useState } from 'react';
 import { api, read, type Schemas } from '../../api/client';
 import { queries, useWrite } from '../../api/queries';
 import { openBudget } from '../../app/open-budget';
+import { typedNumber, type Typed } from '../../ui/fields';
 import { FormModal } from '../../ui/FormModal';
 import { Empty, Loaded, Page } from '../../ui/Page';
 import { envelopeColors } from '../../ui/Picture';
 import { EditBudgetForm } from './EditBudgetForm';
+import { defaultHealthyRange, HealthyRangeInput } from './HealthyRangeInput';
 
 type Budget = Schemas['BudgetSummary'];
 
@@ -54,9 +56,10 @@ export function BudgetsPage() {
 function NewBudgetForm({ budgets, onClose }: { budgets: Budget[]; onClose: () => void }) {
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
+  const [range, setRange] = useState<Typed>(defaultHealthyRange);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const create = useWrite(
-    () => read(api.POST('/api/budgets', { body: { title, copyCategoriesFromBudgetId: copyFrom === null ? null : Number(copyFrom) } })),
+    () => read(api.POST('/api/budgets', { body: { title, copyCategoriesFromBudgetId: copyFrom === null ? null : Number(copyFrom), healthyRangePercent: typedNumber(range) } })),
     { done: 'Budget created', quiet: true, onDone: ({ id }) => void navigate({ to: '/budgets/$budgetId/categories', params: { budgetId: String(id) } }) },
   );
   return (
@@ -68,6 +71,7 @@ function NewBudgetForm({ budgets, onClose }: { budgets: Budget[]; onClose: () =>
       }}
     >
       <TextInput label="Title" value={title} onChange={(event) => setTitle(event.currentTarget.value)} data-autofocus />
+      <HealthyRangeInput value={range} onChange={setRange} />
       {budgets.length > 0 && <Select label="Copy categories from" placeholder="Start empty" clearable data={budgets.map((budget) => ({ value: String(budget.id), label: budget.title }))} value={copyFrom} onChange={setCopyFrom} />}
     </FormModal>
   );

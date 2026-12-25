@@ -1023,6 +1023,8 @@ export interface components {
             title?: null | string;
             /** Format: int32 */
             copyCategoriesFromBudgetId?: null | number;
+            /** Format: int32 */
+            healthyRangePercent?: null | number;
         };
         CreateBudgetOutput: {
             /** Format: int32 */
@@ -1030,6 +1032,8 @@ export interface components {
             title: string;
             role: components["schemas"]["BudgetRole"];
             archived: boolean;
+            /** Format: int32 */
+            healthyRangePercent: number;
             rowVersion: string;
         };
         CreateCategoryOutput: {
