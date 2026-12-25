@@ -38,16 +38,8 @@ public sealed class ChangeBudgetService(TakamuraDbContext db, BudgetAccess acces
 
     private static void Apply(Budget budget, string? title, ChangeBudgetInput input)
     {
-        if (title is not null)
-        {
-            budget.Rename(title);
-        }
-
-        if (input.HealthyRangePercent is { } percent)
-        {
-            budget.SetHealthyRange(percent);
-        }
-
+        budget.Rename(title ?? budget.Title);
+        budget.SetHealthyRange(input.HealthyRangePercent ?? budget.HealthyRangePercent);
         if (input.Archived == true)
         {
             budget.Archive();

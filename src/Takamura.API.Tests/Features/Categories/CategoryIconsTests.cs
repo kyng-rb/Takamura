@@ -31,10 +31,7 @@ public sealed class CategoryIconsTests(SqlServerFixture sql) : IDisposable
     [Fact]
     public async Task An_icon_changes_when_sent_stays_when_left_out_and_goes_when_empty()
     {
-        var (client, budget) = await Arrange();
-        await Create(client, budget);
-        var category = Assert.Single(await Tree(client, budget));
-        var envelope = category.GetProperty("subCategories")[0];
+        var (client, _, category, envelope) = await ArrangeCategory();
 
         foreach (var (route, row, first) in new[] { ("categories", category, "house"), ("subcategories", envelope, "lightning") })
         {
@@ -49,10 +46,7 @@ public sealed class CategoryIconsTests(SqlServerFixture sql) : IDisposable
     [Fact]
     public async Task An_icon_that_is_not_a_key_is_400_everywhere_it_is_sent()
     {
-        var (client, budget) = await Arrange();
-        await Create(client, budget);
-        var category = Assert.Single(await Tree(client, budget));
-        var envelope = category.GetProperty("subCategories")[0];
+        var (client, budget, category, envelope) = await ArrangeCategory();
         var bad = new { description = "Nueva", icon = "<svg>" };
 
         await ProblemAssert.Is(await client.PostAsJsonAsync(Uri($"budgets/{budget}/categories"), new { bad.description, bad.icon, subCategories = new[] { new { description = "X" } } }), HttpStatusCode.BadRequest, Invalid);
@@ -106,6 +100,14 @@ public sealed class CategoryIconsTests(SqlServerFixture sql) : IDisposable
         client.Send(HttpMethod.Patch, Uri($"{route}/{Id(row)}"), $"\"{row.GetProperty("rowVersion").GetString()}\"", body);
 
     private static async Task<JsonElement[]> Tree(HttpClient client, int budget) => (await client.GetFromJsonAsync<JsonElement[]>(Uri($"budgets/{budget}/categories")))!;
+
+    private async Task<(HttpClient Client, int Budget, JsonElement Category, JsonElement Envelope)> ArrangeCategory()
+    {
+        var (client, budget) = await Arrange();
+        await Create(client, budget);
+        var category = Assert.Single(await Tree(client, budget));
+        return (client, budget, category, category.GetProperty("subCategories")[0]);
+    }
 
     // Casa (house): Luz with an icon, Gas without one.
     private static async Task<JsonElement> Create(HttpClient client, int budget) =>
