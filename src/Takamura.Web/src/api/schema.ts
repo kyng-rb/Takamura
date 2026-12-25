@@ -1594,6 +1594,10 @@ export interface components {
             /** Format: double */
             evenSplit: null | number;
             status: components["schemas"]["FundStatus"];
+            /** Format: int32 */
+            closedYear: null | number;
+            /** Format: int32 */
+            closedMonth: null | number;
             rowVersion: null | string;
         };
         SinkingFundsReport: {

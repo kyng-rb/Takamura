@@ -97,7 +97,7 @@ it('tells when someone else changed the bill first', async () => {
   const { user } = renderApp(at, { ...answers, 'PUT /bills/5': problem(412, 'The bill was changed by someone else') });
   await user.click(await screen.findByRole('button', { name: /Open bill from La Colonia/ }));
   await user.click(await screen.findByRole('button', { name: 'Save bill' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('The latest version is loaded');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Save again to replace it with what you see here');
 });
 
 it('filters by subcategory and by text', async () => {

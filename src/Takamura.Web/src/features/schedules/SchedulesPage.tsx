@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { api, ifMatch, read, type Schemas } from '../../api/client';
 import { queries, useWrite } from '../../api/queries';
 import { useBudget } from '../../app/budget-context';
+import { current } from '../../lib/current';
 import { formatMoney } from '../../lib/money';
 import { formatDate } from '../../lib/month';
 import { Empty, Loaded, Page } from '../../ui/Page';
@@ -34,7 +35,7 @@ export function SchedulesPage() {
           )
         }
       </Loaded>
-      {open && <ScheduleForm key={open.schedule?.id ?? 'new'} schedule={open.schedule} onClose={() => setOpen(null)} />}
+      {open && <ScheduleForm key={open.schedule?.id ?? 'new'} schedule={open.schedule && current(schedules.data, open.schedule, (one) => one.id)} onClose={() => setOpen(null)} />}
     </Page>
   );
 }

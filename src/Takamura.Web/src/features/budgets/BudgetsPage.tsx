@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { api, read, type Schemas } from '../../api/client';
 import { queries, useWrite } from '../../api/queries';
 import { openBudget } from '../../app/open-budget';
+import { current } from '../../lib/current';
 import { typedNumber, type Typed } from '../../ui/fields';
 import { FormModal } from '../../ui/FormModal';
 import { Empty, Loaded, Page } from '../../ui/Page';
@@ -48,7 +49,7 @@ export function BudgetsPage() {
         }
       </Loaded>
       {open === 'new' && <NewBudgetForm budgets={budgets.data ?? []} onClose={() => setOpen(null)} />}
-      {open && open !== 'new' && <EditBudgetForm budget={open} onClose={() => setOpen(null)} />}
+      {open && open !== 'new' && <EditBudgetForm budget={current(budgets.data, open, (one) => one.id)} onClose={() => setOpen(null)} />}
     </Page>
   );
 }

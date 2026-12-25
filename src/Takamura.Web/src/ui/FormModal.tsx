@@ -55,7 +55,7 @@ export function FormErrors({ error }: { error: Error }) {
         {messages.map((message) => (
           <li key={message}>{message}</li>
         ))}
-        {error instanceof ApiError && error.isStale && <li>The latest version is loaded. Check it and save again.</li>}
+        {error instanceof ApiError && error.isStale && <li>Save again to replace it with what you see here.</li>}
       </ul>
     </div>
   );

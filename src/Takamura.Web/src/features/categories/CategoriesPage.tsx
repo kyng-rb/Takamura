@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api, ifMatch, read, type Schemas } from '../../api/client';
 import { useWrite } from '../../api/queries';
 import { useBudget } from '../../app/budget-context';
+import { current } from '../../lib/current';
 import { Empty, Page } from '../../ui/Page';
 import { Picture } from '../../ui/Picture';
 import { EditCategoryForm, NewCategoryForm, SubCategoryForm } from './CategoryForm';
@@ -61,8 +62,8 @@ export function CategoriesPage() {
         })}
       </div>
       {open?.form === 'new' && <NewCategoryForm onClose={close} />}
-      {open?.form === 'category' && <EditCategoryForm category={open.category} onClose={close} />}
-      {open?.form === 'sub' && <SubCategoryForm category={open.category} sub={open.sub} onClose={close} />}
+      {open?.form === 'category' && <EditCategoryForm category={current(tree, open.category, (one) => one.id)} onClose={close} />}
+      {open?.form === 'sub' && <SubCategoryForm category={open.category} sub={open.sub && current(tree.flatMap((category) => category.subCategories), open.sub, (one) => one.id)} onClose={close} />}
     </Page>
   );
 }

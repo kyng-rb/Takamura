@@ -60,6 +60,8 @@ public sealed class RetrieveProgressServiceTests(SqlServerFixture sql)
         Assert.Equal(((int?)2027, (int?)2, 0m, FundStatus.OnTrack, (decimal?)150m), (february.DueYear, february.DueMonth, february.Available, february.Status, february.SuggestedContribution));
         Assert.Equal(((int?)2, FundStatus.OnTrack), (january.DueMonth, january.Status));
         Assert.Equal(((int?)2028, (int?)2, FundStatus.Behind, (decimal?)25m), (march.DueYear, march.DueMonth, march.Status, march.SuggestedContribution));
+        Assert.Equal(((int?)2027, (int?)2), (february.ClosedYear, february.ClosedMonth));
+        Assert.Equal(((int?)null, (int?)null), (march.ClosedYear, march.ClosedMonth));
         Assert.Equal(((int?)2028, FundStatus.NotStarted, (decimal?)0m), (december.DueYear, december.Status, december.SuggestedContribution));
     }
 

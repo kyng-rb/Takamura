@@ -4,12 +4,14 @@ import { useState } from 'react';
 import type { Schemas } from '../../api/client';
 import { queries } from '../../api/queries';
 import { useBudget } from '../../app/budget-context';
+import { current } from '../../lib/current';
 import { formatMoney } from '../../lib/money';
 import { formatMonth } from '../../lib/month';
 import { Envelope } from '../../ui/Envelope';
 import { MonthSwitcher } from '../../ui/MonthSwitcher';
 import { Empty, Loaded, Page, Stats } from '../../ui/Page';
 import { FundForm } from './FundForm';
+import { PaidFund } from './PaidFund';
 import { targetOf } from './target';
 
 type Fund = Schemas['SinkingFundMonth'];
@@ -30,7 +32,7 @@ function describe(fund: Fund) {
     <>
       of {formatMoney(target.amount)} by {formatMonth(target.due)}
       <br />
-      {fund.suggestedContribution ? `Suggested this month: ${formatMoney(fund.suggestedContribution)}` : 'Nothing more to save this month'}
+      {target.paid ? `Paid in ${formatMonth(target.paid)}` : fund.suggestedContribution ? `Suggested this month: ${formatMoney(fund.suggestedContribution)}` : 'Nothing more to save this month'}
     </>
   );
 }
@@ -67,7 +69,7 @@ export function FundsPage() {
             <div className="envelopes" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(270px, 100%), 1fr))' }}>
               {funds.map((fund) => {
                 const info = envelopes.get(fund.subCategoryId);
-                const { name, tone } = statuses[fund.status];
+                const { name, tone } = targetOf(fund)?.paid ? { name: 'Paid', tone: 'solid' } : statuses[fund.status];
                 return (
                   <Envelope
                     key={fund.subCategoryId} name={fund.subCategory} icon={info?.icon} position={info?.position ?? 0} amount={fund.available} level={fund.percent ?? 0}
@@ -79,7 +81,9 @@ export function FundsPage() {
           )
         }
       </Loaded>
-      {open && <FundForm fund={open} onClose={() => setOpen(null)} />}
+      {open && (targetOf(open)?.paid
+        ? <PaidFund fund={open} onClose={() => setOpen(null)} />
+        : <FundForm fund={current(report.data?.funds, open, (one) => one.subCategoryId)} onClose={() => setOpen(null)} />)}
     </Page>
   );
 }

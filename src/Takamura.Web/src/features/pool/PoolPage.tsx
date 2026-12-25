@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { api, ifMatch, read, type Schemas } from '../../api/client';
 import { queries, useWrite } from '../../api/queries';
 import { useBudget } from '../../app/budget-context';
+import { current } from '../../lib/current';
 import { formatMoney } from '../../lib/money';
 import { formatDate, formatMonth, monthKey, monthRange, today } from '../../lib/month';
 import { ConfirmButton } from '../../ui/ConfirmButton';
@@ -86,7 +87,7 @@ function Pool() {
           </>
         ))}
       </Loaded>
-      {open && <EntryForm entry={open === 'new' ? undefined : open} onClose={() => setOpen(null)} />}
+      {open && <EntryForm entry={open === 'new' ? undefined : current(entries.data?.items, open, (one) => one.id)} onClose={() => setOpen(null)} />}
     </Page>
   );
 }

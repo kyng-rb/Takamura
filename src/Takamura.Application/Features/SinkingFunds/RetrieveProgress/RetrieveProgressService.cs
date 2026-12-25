@@ -10,7 +10,10 @@ namespace Takamura.Application.Features.SinkingFunds.RetrieveProgress;
 
 public sealed record RetrieveProgressInput(int BudgetId, int? Year, int? Month);
 
-/// <summary>One fund in one month (UC-036). With no cycle for the month the status is NoTarget and the target and computed fields are null.</summary>
+/// <summary>
+/// One fund in one month (UC-036). With no cycle for the month the status is NoTarget and the target and computed fields are null.
+/// The closed month is set only on a paid cycle, which can no longer change (UC-037).
+/// </summary>
 public sealed record SinkingFundMonth(
     int SubCategoryId,
     string SubCategory,
@@ -29,6 +32,8 @@ public sealed record SinkingFundMonth(
     decimal? SuggestedContribution,
     decimal? EvenSplit,
     FundStatus Status,
+    int? ClosedYear,
+    int? ClosedMonth,
     string? RowVersion);
 
 public sealed record FundTotals(decimal TargetAmount, decimal Available, decimal SuggestedContribution);
@@ -72,13 +77,13 @@ public sealed class RetrieveProgressService(TakamuraDbContext db, BudgetAccess a
         if (cycle is null)
         {
             return new SinkingFundMonth(
-                fund.Id, fund.Name, null, null, null, null, null, null, envelope.Available, envelope.CarriedIn, envelope.Assigned, null, null, null, null, null, FundStatus.NoTarget, null);
+                fund.Id, fund.Name, null, null, null, null, null, null, envelope.Available, envelope.CarriedIn, envelope.Assigned, null, null, null, null, null, FundStatus.NoTarget, null, null, null);
         }
 
         var progress = FundProgress.Of(cycle.Cycle, envelope, month);
         return new SinkingFundMonth(
             fund.Id, fund.Name, cycle.TargetAmount, cycle.StartYear, cycle.StartMonth, cycle.DueYear, cycle.DueMonth, cycle.Recurrence,
             envelope.Available, envelope.CarriedIn, envelope.Assigned, progress.MonthsLeft, progress.Remaining, progress.Percent,
-            progress.SuggestedContribution, progress.EvenSplit, progress.Status, RowVersions.Format(cycle.RowVersion));
+            progress.SuggestedContribution, progress.EvenSplit, progress.Status, cycle.ClosedYear, cycle.ClosedMonth, RowVersions.Format(cycle.RowVersion));
     }
 }

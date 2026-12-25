@@ -11,7 +11,7 @@ type Rate = Schemas['ExchangeRateItem'];
 /** Records the rate of a day, or replaces the one stored (UC-007). Replacing needs the version read, so a day already on the page uses its own. */
 export function RateForm({ rate, known, onClose }: { rate?: Rate; known: Rate[]; onClose: () => void }) {
   const [draft, setDraft] = useState<{ date: string; rate: Typed }>({ date: rate?.date ?? today(), rate: rate?.rate ?? '' });
-  const stored = rate ?? known.find((one) => one.date === draft.date);
+  const stored = known.find((one) => one.date === draft.date) ?? rate;
   const save = useWrite(
     () => read(api.PUT('/api/exchange-rates/{date}', { params: { path: { date: draft.date }, header: ifMatch(stored?.rowVersion) }, body: { rate: typedNumber(draft.rate) } })),
     { done: 'Rate saved', onDone: onClose, quiet: true },
