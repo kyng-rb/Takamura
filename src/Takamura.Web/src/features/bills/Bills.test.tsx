@@ -9,7 +9,7 @@ const list = { currency: 'USD', items: [item], page: 1, pageSize: 50, totalCount
 const line = { position: 1, subCategoryId: 21, subCategory: 'Supermercado', categoryId: 2, category: 'Comida', description: null, quantity: null, amount: 80, originalAmount: 2928 };
 const detail: Schemas['BillDetail'] = {
   id: 5, date: '2027-02-03', merchant: 'La Colonia', description: 'Compra', currency: 'USD', originalCurrency: 'NIO', originalTotal: 3660, total: 100, missingRate: false, createdBy: null, rowVersion: 'v5',
-  lines: [line, { ...line, position: 2, subCategoryId: 12, subCategory: 'Luz', categoryId: 1, category: 'Vivienda', amount: 20, originalAmount: 732 }], bySubCategory: [], byCategory: [],
+  lines: [line, { ...line, position: 2, subCategoryId: 12, subCategory: 'Luz', categoryId: 1, category: 'Vivienda', amount: 20, originalAmount: 732 }], images: [], bySubCategory: [], byCategory: [],
 };
 const answers = { 'GET /budgets/7/bills': list, 'GET /bills/5': detail };
 

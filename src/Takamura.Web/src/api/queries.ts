@@ -35,6 +35,9 @@ export const queries = {
     }),
   bill: (billId: number) =>
     queryOptions({ queryKey: ['bill', billId], queryFn: ({ signal }) => read(api.GET('/api/bills/{billId}', { params: { path: { billId } }, signal })) }),
+  /** The picture itself: it never changes, so it is read once. */
+  billImage: (imageId: number) =>
+    queryOptions({ queryKey: ['bill-image', imageId], staleTime: Infinity, queryFn: ({ signal }) => read(api.GET('/api/bill-images/{imageId}', { params: { path: { imageId } }, parseAs: 'blob', signal })) }),
   merchants: (budgetId: number) =>
     queryOptions({ queryKey: ['budget', budgetId, 'merchants'], queryFn: ({ signal }) => read(api.GET('/api/budgets/{budgetId}/merchants', { params: { path: { budgetId } }, signal })) }),
   poolEntries: (budgetId: number, query: Query<'ListPoolEntries'>) =>

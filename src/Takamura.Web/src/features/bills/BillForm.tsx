@@ -1,5 +1,5 @@
 import { Autocomplete, SegmentedControl, TextInput } from '@mantine/core';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, ifMatch, read, type Schemas } from '../../api/client';
 import { queries, useWrite } from '../../api/queries';
@@ -11,6 +11,7 @@ import { DateInput } from '../../ui/fields';
 import { FormModal } from '../../ui/FormModal';
 import { Loaded } from '../../ui/Page';
 import { BillLines, emptyLine, toDrafts, toLineInputs, totalOf } from './BillLines';
+import { noChanges, Photos, savePhotos } from './Photos';
 
 export const currencies = [{ value: 'USD', label: 'Dollars' }, { value: 'NIO', label: 'Córdobas' }];
 
@@ -26,8 +27,13 @@ export function BillForm({ billId, onClose }: { billId?: number; onClose: () => 
   );
 }
 
-function Form({ bill, onClose }: { bill?: Schemas['BillDetail']; onClose: () => void }) {
+function Form({ bill: opened, onClose }: { bill?: Schemas['BillDetail']; onClose: () => void }) {
   const { budgetId, canWrite } = useBudget();
+  const client = useQueryClient();
+  // A new bill gets its id when it is saved, even if a photo then fails: saving again must correct it, not record it twice.
+  const [id, setId] = useState(opened?.id);
+  const bill = useQuery({ ...queries.bill(id ?? 0), enabled: id !== undefined }).data;
+  const [photos, setPhotos] = useState(noChanges);
   const [draft, setDraft] = useState(() => ({
     date: bill?.date ?? today(), merchant: bill?.merchant ?? '', description: bill?.description ?? '',
     currency: (bill?.originalCurrency ?? 'USD') as Currency, lines: bill ? toDrafts(bill.lines) : [emptyLine(1)],
@@ -36,11 +42,20 @@ function Form({ bill, onClose }: { bill?: Schemas['BillDetail']; onClose: () => 
   const merchants = useQuery(queries.merchants(budgetId));
 
   const save = useWrite(
-    () => {
+    async () => {
       const body = { ...draft, date: draft.date || null, lines: toLineInputs(draft.lines) };
-      return bill
-        ? read(api.PUT('/api/bills/{billId}', { params: { path: { billId: bill.id }, header: ifMatch(bill.rowVersion) }, body }))
-        : read(api.POST('/api/budgets/{budgetId}/bills', { params: { path: { budgetId } }, body }));
+      const before = bill ?? (id === undefined ? undefined : await client.fetchQuery(queries.bill(id)));
+      const saved = before
+        ? await read(api.PUT('/api/bills/{billId}', { params: { path: { billId: before.id }, header: ifMatch(before.rowVersion) }, body }))
+        : await read(api.POST('/api/budgets/{budgetId}/bills', { params: { path: { budgetId } }, body }));
+      setId(saved.id);
+      const { left, error } = await savePhotos(saved.id, before?.images ?? [], photos);
+      if (error) {
+        setPhotos(left);
+        await client.invalidateQueries();
+        throw error;
+      }
+      return saved;
     },
     { done: 'Bill saved', onDone: onClose, quiet: true },
   );
@@ -77,6 +92,7 @@ function Form({ bill, onClose }: { bill?: Schemas['BillDetail']; onClose: () => 
       <TextInput label="Description" value={draft.description} onChange={(event) => change({ description: event.currentTarget.value })} />
       <SegmentedControl aria-label="Currency" data={currencies} value={draft.currency} onChange={(currency) => change({ currency: currency as Currency })} style={{ alignSelf: 'start' }} />
       <BillLines lines={draft.lines} onChange={(lines) => change({ lines })} currency={draft.currency} />
+      <Photos images={bill?.images ?? []} changes={photos} onChange={setPhotos} canWrite={canWrite} />
       {draft.currency === 'NIO' && draft.date && <InDollars date={draft.date} total={totalOf(draft.lines)} />}
     </FormModal>
   );

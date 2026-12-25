@@ -5,7 +5,7 @@ type Item = Schemas['HistoryItem'];
 
 /** The names ?entity= accepts (AuditTrail.Entities on the server), as people say them. */
 export const entityNames: Record<string, string> = {
-  Allocation: 'assignment', MonthBudget: 'month budget', PoolEntry: 'pool entry', Bill: 'bill', Category: 'category', SubCategory: 'subcategory',
+  Allocation: 'assignment', MonthBudget: 'month budget', PoolEntry: 'pool entry', Bill: 'bill', BillImage: 'bill photo', Category: 'category', SubCategory: 'subcategory',
   SinkingFundTarget: 'fund target', ScheduledBill: 'scheduled bill', Member: 'member', Invitation: 'invitation', Budget: 'budget', ExchangeRate: 'exchange rate',
 };
 
