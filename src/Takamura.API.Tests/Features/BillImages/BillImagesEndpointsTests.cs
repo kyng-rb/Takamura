@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Azure.Storage.Blobs;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Takamura.Application.Features.Categories;
 using Takamura.Application.Tests;
 
@@ -55,6 +58,31 @@ public sealed class BillImagesEndpointsTests(SqlServerFixture sql, AzuriteFixtur
         using var api = new TakamuraApi(sql.ConnectionString, settings => settings["ConnectionStrings:TakamuraImages"] = " ");
 
         Assert.Equal("ConnectionStrings:TakamuraImages is required", Assert.Throws<InvalidOperationException>(() => api.CreateClient()).Message);
+    }
+
+    // DEC-026: started 31 days from now, when the removed image can no longer be needed.
+    [Fact]
+    public async Task The_daily_cleanup_runs_on_start_when_it_is_on()
+    {
+        var (bill, client) = await Arrange();
+        var kept = await Upload(client, bill, TestImages.Jpeg);
+        var removed = await Upload(client, bill, TestImages.Png);
+        await client.Send(HttpMethod.Delete, removed.Headers.Location!, removed.Headers.ETag!.Tag);
+        var files = new BlobContainerClient(azurite.ConnectionString, "bill-images");
+        var before = await files.GetBlobsAsync().CountAsync();
+
+        using var api = new TakamuraApi(sql.ConnectionString, settings => (settings["ConnectionStrings:TakamuraImages"], settings["BillImages:Enabled"]) = (azurite.ConnectionString, "true"));
+        using var later = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new TestTime(DateTimeOffset.UtcNow.AddDays(31)))));
+        using var started = later.CreateClient();
+
+        // It runs on its own: wait for it, at most 30 seconds.
+        for (var attempt = 0; attempt < 60 && await files.GetBlobsAsync().CountAsync() == before; attempt++)
+        {
+            await Task.Delay(500);
+        }
+
+        Assert.True(await files.GetBlobsAsync().CountAsync() < before);
+        Assert.Equal(TestImages.Jpeg, await client.GetByteArrayAsync(kept.Headers.Location!));
     }
 
     public void Dispose() => _api.Dispose();

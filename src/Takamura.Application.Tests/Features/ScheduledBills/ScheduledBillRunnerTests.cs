@@ -73,6 +73,45 @@ public sealed class ScheduledBillRunnerTests(SqlServerFixture sql)
         Assert.Equal((ScheduleState.Active, (string?)null, TestMoney.Day("2027-02-10")), (resumed.State, resumed.LastError, resumed.NextDate));
     }
 
+    // The first run takes what other tests left due, so the second counts only this schedule's.
+    [Fact]
+    public async Task Answers_how_many_bills_it_recorded()
+    {
+        var plan = await Schedules.Arrange(sql);
+        await plan.RunDue("2027-03-15");
+        await plan.Created(plan.Claro());
+
+        Assert.Equal(3, await plan.RunDue("2027-03-15"));
+        Assert.Equal(0, await plan.RunDue("2027-03-15"));
+    }
+
+    [Fact]
+    public async Task Records_the_lines_in_their_order_on_an_end_date_that_is_also_its_first_day()
+    {
+        var plan = await Schedules.Arrange(sql);
+        var claro = await plan.Created(plan.Claro(day: 28, start: "2027-01-28", end: "2027-01-28"));
+
+        await plan.RunDue("2027-01-28");
+
+        await using var db = sql.CreateContext(TestUsers.SignedIn(plan.Me));
+        var lines = db.Bills.Where(b => b.ScheduledBillId == claro.Id).SelectMany(b => b.Lines).OrderBy(l => l.Position).Select(l => l.SubCategoryId).ToList();
+        Assert.Equal([plan.Internet, plan.Luz], lines);
+        Assert.Equal(ScheduleState.Ended, (await plan.Retrieve(claro.Id)).Value.State);
+    }
+
+    [Fact]
+    public async Task With_several_envelopes_archived_it_names_the_first_by_name()
+    {
+        var plan = await Schedules.Arrange(sql);
+        var claro = await plan.Created(plan.Claro());
+        await TestCategories.ArchiveSubCategory(sql, plan.Luz);
+        await TestCategories.ArchiveSubCategory(sql, plan.Internet);
+
+        await plan.RunDue("2027-01-10");
+
+        Assert.Equal("SubCategory Internet is archived", (await plan.Retrieve(claro.Id)).Value.LastError);
+    }
+
     [Fact]
     public async Task Records_every_two_weeks_from_its_first_day()
     {

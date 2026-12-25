@@ -84,7 +84,7 @@ public sealed class ScheduledBillsServiceTests(SqlServerFixture sql)
 
         Assert.Equal(("Claro", 20, TestMoney.Day("2027-03-20"), 35m), (changed.Merchant, changed.DayOfMonth, changed.NextDate, changed.OriginalTotal));
         Assert.Null(Assert.Single(changed.Lines).Description);
-        Assert.IsType<PreconditionFailedError>(Assert.Single(stale.Errors));
+        Assert.Equal("Scheduled bill was changed by someone else", Assert.IsType<PreconditionFailedError>(Assert.Single(stale.Errors)).Message);
         Assert.IsType<PreconditionRequiredError>(Assert.Single(missing.Errors));
         Assert.Equal("End date must be on or after the start date", Assert.Single(invalid.Errors).Message);
     }
@@ -128,9 +128,22 @@ public sealed class ScheduledBillsServiceTests(SqlServerFixture sql)
         var claro = await plan.Created(plan.Claro(end: "2027-12-31"));
 
         var changed = (await plan.Change(claro.Id, Schedules.Empty with { Description = "Plan hogar", Currency = "NIO", StartDate = TestMoney.Day("2027-04-01") }, claro.RowVersion)).Value;
+        var again = (await plan.Change(claro.Id, Schedules.Empty with { Merchant = "Tigo", EndDate = TestMoney.Day("2027-06-30") }, changed.RowVersion)).Value;
 
         Assert.Equal(("Claro", "Plan hogar", Currency.NIO, 10, TestMoney.Day("2027-04-10"), TestMoney.Day("2027-12-31")), (changed.Merchant, changed.Description, changed.Currency, changed.DayOfMonth, changed.NextDate, changed.EndDate));
         Assert.Equal(claro.Lines, changed.Lines);
+        Assert.Equal(("Tigo", "Plan hogar", TestMoney.Day("2027-06-30")), (again.Merchant, again.Description, again.EndDate));
+    }
+
+    [Fact]
+    public async Task Lists_those_due_the_same_day_by_merchant_and_then_in_the_order_they_were_defined()
+    {
+        var plan = await Schedules.Arrange(sql);
+        var tigo = await plan.Created(plan.Claro() with { Merchant = "Tigo" });
+        var first = await plan.Created(plan.Claro());
+        var second = await plan.Created(plan.Claro());
+
+        Assert.Equal([first.Id, second.Id, tigo.Id], (await plan.List()).Value.Select(s => s.Id));
     }
 
     [Fact]

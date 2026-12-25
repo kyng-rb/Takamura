@@ -28,6 +28,7 @@ public sealed class RepetitionTests
     [Theory]
     [InlineData(ScheduleFrequency.EveryTwoWeeks, "2027-01-01", "2027-01-16", "2027-01-29")]
     [InlineData(ScheduleFrequency.EverySixMonths, "2027-01-15", "2027-05-20", "2027-07-15")]
+    [InlineData(ScheduleFrequency.EverySixMonths, "2027-01-15", "2027-07-10", "2027-07-15")]
     [InlineData(ScheduleFrequency.EverySixMonths, "2027-01-15", "2027-07-16", "2028-01-15")]
     [InlineData(ScheduleFrequency.Yearly, "2027-03-15", "2028-01-10", "2028-03-15")]
     [InlineData(ScheduleFrequency.Yearly, "2027-03-15", "2026-01-01", "2027-03-15")]
