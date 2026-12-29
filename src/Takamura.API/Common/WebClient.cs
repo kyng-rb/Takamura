@@ -8,6 +8,12 @@ public static class WebClient
 {
     private const string Page = "index.html";
 
+    // The page names the files of its release; an old one kept by the browser would ask for files that are gone.
+    private static readonly StaticFileOptions AlwaysFresh = new()
+    {
+        OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = "no-cache",
+    };
+
     /// <summary>What a browser may do with an answer: load only our files, and talk only to us and to the sign-in.</summary>
     public static void UseBrowserRules(this IApplicationBuilder app, string signIn)
     {
@@ -34,7 +40,7 @@ public static class WebClient
     public static void MapWebClient(this WebApplication app)
     {
         app.MapStaticAssets().AllowAnonymous().DisableRateLimiting();
-        app.MapFallbackToFile("/", Page).AllowAnonymous().DisableRateLimiting();
-        app.MapFallbackToFile("{*path:nonfile:regex(^(?!(api|openapi|scalar)(/|$)))}", Page).AllowAnonymous().DisableRateLimiting();
+        app.MapFallbackToFile("/", Page, AlwaysFresh).AllowAnonymous().DisableRateLimiting();
+        app.MapFallbackToFile("{*path:nonfile:regex(^(?!(api|openapi|scalar)(/|$)))}", Page, AlwaysFresh).AllowAnonymous().DisableRateLimiting();
     }
 }

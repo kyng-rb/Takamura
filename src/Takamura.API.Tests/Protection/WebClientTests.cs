@@ -31,6 +31,8 @@ public sealed class WebClientTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("<title>Takamura</title>", await response.Content.ReadAsStringAsync());
+        // An old page would ask for files the last release removed.
+        Assert.True(response.Headers.CacheControl?.NoCache);
     }
 
     [Theory]
