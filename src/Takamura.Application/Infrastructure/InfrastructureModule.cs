@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,9 +19,14 @@ public static class InfrastructureModule
             throw new InvalidOperationException($"ConnectionStrings:{ConnectionStringName} is required");
         }
 
-        services.AddDbContext<TakamuraDbContext>(options => options.UseSqlServer(connectionString));
+        services.AddDbContext<TakamuraDbContext>(options => options.UseSqlServer(WaitingForWakeUp(connectionString)));
         services.AddHealthChecks().AddDbContextCheck<TakamuraDbContext>();
         services.AddSingleton(TimeProvider.System);
         return services;
     }
+
+    // The free Azure SQL database pauses when idle and refuses connections for about a minute while it wakes up. Only opening
+    // is retried: EF's own retries would reject the transactions of BeginBudgetWrite.
+    private static string WaitingForWakeUp(string connectionString) =>
+        new SqlConnectionStringBuilder(connectionString) { ConnectRetryCount = 9, ConnectRetryInterval = 10, ConnectTimeout = 100 }.ConnectionString;
 }
