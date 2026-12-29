@@ -47,10 +47,19 @@ public sealed class WebClientTests : IDisposable
     {
         var headers = (await Get("/")).Headers;
 
-        var policy = headers.GetValues("Content-Security-Policy").Single();
-        Assert.Contains("default-src 'self'", policy, StringComparison.Ordinal);
-        Assert.Contains("connect-src 'self' https://tenant.test;", policy, StringComparison.Ordinal);
-        Assert.Contains("frame-ancestors 'none'", policy, StringComparison.Ordinal);
+        Assert.Equal(
+            [
+                "default-src 'self'",
+                "connect-src 'self' https://tenant.test",
+                "img-src 'self' blob: data:",
+                "style-src 'self' 'unsafe-inline'",
+                "font-src 'self' data:",
+                "object-src 'none'",
+                "base-uri 'none'",
+                "form-action 'self'",
+                "frame-ancestors 'none'",
+            ],
+            headers.GetValues("Content-Security-Policy").Single().Split("; "));
         Assert.Equal("nosniff", headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal("no-referrer", headers.GetValues("Referrer-Policy").Single());
     }
