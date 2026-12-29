@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Quality gates (NFR-TEST-06): the .NET equivalents of ub-mode's crapper, dryer and mutator.
 # Usage: scripts/quality.sh [crap|dry|mutate]   (no argument runs all three)
+#        scripts/quality.sh mutate <commit>     (mutates only what changed since that commit; the whole code takes hours)
 # Docker must be running: the API tests start SQL Server with Testcontainers.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -23,14 +24,14 @@ dry() {
 
 mutate() {
   (cd src && dotnet tool run dotnet-stryker --config-file ../stryker-config.json \
-    --solution Takamura.sln --output "../$out/stryker")
+    --solution Takamura.sln --output "../$out/stryker" ${1:+--since:"$1"})
 }
 
 dotnet tool restore
 case "${1:-all}" in
   crap) crap ;;
   dry) dry ;;
-  mutate) mutate ;;
+  mutate) mutate "${2:-}" ;;
   all) crap; dry; mutate ;;
   *) echo "Usage: $0 [crap|dry|mutate]" >&2; exit 2 ;;
 esac

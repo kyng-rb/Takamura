@@ -27,14 +27,33 @@ jobs:
         run: scripts/quality.sh crap
       - name: Duplication gate
         run: scripts/quality.sh dry
-      - name: Mutation gate
-        run: scripts/quality.sh mutate
       - name: Upload quality reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: quality-reports
           path: artifacts/quality
+
+  # Only what the push changed: the whole code takes longer than the 6 hours a job may run (DEC-027).
+  mutation:
+    runs-on: ubuntu-latest
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Mutation gate
+        run: scripts/quality.sh mutate "$BASE"
+      - name: Upload mutation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report
+          path: artifacts/quality/stryker
 
   web:
     runs-on: ubuntu-latest
