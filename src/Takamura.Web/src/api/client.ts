@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch';
-import { getToken, signOut } from '../auth/session';
+import { endSession, getToken } from '../auth/session';
 import type { components, paths } from './schema';
 
 export type Schemas = components['schemas'];
@@ -35,13 +35,13 @@ function toError(status: number, body: unknown) {
 export const api = createClient<paths>({ baseUrl: window.location.origin, fetch: (request) => globalThis.fetch(request) });
 
 api.use({
-  onRequest({ request }) {
-    const token = getToken();
+  async onRequest({ request }) {
+    const token = await getToken();
     if (token) request.headers.set('Authorization', `Bearer ${token}`);
     return request;
   },
-  onResponse({ response }) {
-    if (response.status === 401) signOut();
+  async onResponse({ response }) {
+    if (response.status === 401) await endSession();
   },
 });
 

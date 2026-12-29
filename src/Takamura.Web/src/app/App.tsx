@@ -4,7 +4,7 @@ import { RouterProvider, type RouterHistory } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { ApiError } from '../api/client';
 import { SignIn } from '../auth/SignIn';
-import { useToken } from '../auth/session';
+import { useSession } from '../auth/session';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { buildRouter } from './router';
 
@@ -23,11 +23,11 @@ function SignedIn({ history }: { history?: RouterHistory }) {
 }
 
 export function App({ history }: { history?: RouterHistory }) {
-  const token = useToken();
+  const session = useSession();
   return (
     <ThemeProvider>
       <Notifications position="bottom-left" zIndex={400} />
-      {token ? <SignedIn key={token} history={history} /> : <SignIn />}
+      {session ? <SignedIn key={session} history={history} /> : <SignIn />}
     </ThemeProvider>
   );
 }

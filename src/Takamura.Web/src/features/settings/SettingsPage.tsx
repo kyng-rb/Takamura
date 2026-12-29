@@ -19,7 +19,7 @@ export function SettingsPage() {
         <h2 className="section-title">Profile</h2>
         <Loaded query={me}>{(data) => <NameForm key={data.rowVersion} me={data} />}</Loaded>
       </section>
-      <Button variant="default" style={{ alignSelf: 'start' }} onClick={signOut}>Sign out</Button>
+      <Button variant="default" style={{ alignSelf: 'start' }} onClick={() => void signOut()}>Sign out</Button>
     </Page>
   );
 }
