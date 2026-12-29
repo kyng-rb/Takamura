@@ -51,7 +51,7 @@ public sealed class ApiDocumentationTests(SqlServerFixture sql)
     [InlineData("/scalar/v1")]
     public async Task Outside_development_the_documentation_is_not_public(string path)
     {
-        using var api = new TakamuraApi(sql.ConnectionString, environment: "Staging");
+        using var api = TakamuraApi.Deployed(sql.ConnectionString);
 
         var response = await api.CreateClient().GetAsync(new Uri(path, UriKind.Relative));
 

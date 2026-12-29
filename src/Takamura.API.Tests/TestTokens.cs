@@ -13,6 +13,9 @@ public static class TestTokens
 
     public static readonly SymmetricSecurityKey SigningKey = new(RandomNumberGenerator.GetBytes(32));
 
+    /// <summary>Signs the way Entra does (RS256), for the tests of the deployed API.</summary>
+    public static readonly RsaSecurityKey EntraKey = new(RSA.Create(2048));
+
     public static string For(
         string? subject,
         string? email = null,
@@ -38,7 +41,7 @@ public static class TestTokens
             Claims = claims,
             NotBefore = expiry.AddHours(-2),
             Expires = expiry,
-            SigningCredentials = new SigningCredentials(key ?? SigningKey, SecurityAlgorithms.HmacSha256),
+            SigningCredentials = new SigningCredentials(key ?? SigningKey, key is RsaSecurityKey ? SecurityAlgorithms.RsaSha256 : SecurityAlgorithms.HmacSha256),
         });
     }
 

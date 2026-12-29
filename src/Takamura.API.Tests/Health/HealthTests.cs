@@ -7,7 +7,7 @@ namespace Takamura.API.Tests.Health;
 [Collection(SqlServerTests.Name)]
 public sealed class HealthTests(SqlServerFixture sql)
 {
-    private const string DatabaseDown = "Server=localhost,1;Database=None;User Id=sa;Password=x;Connect Timeout=1;TrustServerCertificate=True";
+    public const string DatabaseDown = "Server=localhost,1;Database=None;User Id=sa;Password=x;Connect Timeout=1;TrustServerCertificate=True";
 
     [Fact]
     public async Task Health_is_200_when_the_database_answers()

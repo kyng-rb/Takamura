@@ -7,7 +7,7 @@ using Takamura.Application.Infrastructure.Database;
 namespace Takamura.Application.Features.ScheduledBills.Run;
 
 /// <summary>
-/// UC-030 run, called by the API's background service on start and every hour: every Active schedule due by today (GMT-6, C5)
+/// UC-030 run, called by the API's background service on start and every 12 hours: every Active schedule due by today (GMT-6, C5)
 /// runs in its own scope, signed in as its author, so the bills it records are theirs (C7) and one schedule never stops another.
 /// </summary>
 public sealed class ScheduledBillRunner(IServiceScopeFactory scopes, TimeProvider time)

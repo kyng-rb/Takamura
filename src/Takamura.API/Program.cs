@@ -38,6 +38,10 @@ using Takamura.Application.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Anywhere else is deployed: Entra's tokens only, https only, and no public description of the API.
+var deployed = !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing");
+var subjectClaim = AuthenticationSetup.SubjectClaim(builder.Configuration);
+
 builder.Services
     .AddInfrastructure(builder.Configuration)
     .AddUsers()
@@ -56,7 +60,9 @@ builder.Services
     .AddExchangeRates()
     .AddScheduledBills()
     .AddHealth()
-    .AddTakamuraAuthentication()
+    .AddTakamuraAuthentication(builder.Configuration, deployed)
+    .AddWebProtection(subjectClaim)
+    .AddHostedService<StartupHealthCheck>()
     .AddHostedService<ScheduledBillsWorker>()
     .AddHostedService<BillImagesWorker>()
     .AddProblemDetails()
@@ -65,15 +71,21 @@ builder.Services
 
 var app = builder.Build();
 
+if (deployed)
+{
+    app.UseHttpsOnly();
+}
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
 // Explicit, after the status code pages, so 401 and 403 come out as problem details (NFR-API-02).
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 // The API's shape is public only where nobody else can reach it: on a developer's machine and in the tests.
-if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+if (!deployed)
 {
     app.MapOpenApi().AllowAnonymous();
     app.MapScalarApiReference().AllowAnonymous();
@@ -84,7 +96,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 // Every feature hangs from here: a valid token (NFR-SEC-01) and a signed-in user (UC-001) before any endpoint runs.
 var api = app.MapGroup("api")
     .RequireAuthorization()
-    .AddEndpointFilter(new AuthenticateUserFilter(builder.Configuration["Auth:SubjectClaim"] ?? "oid"))
+    .AddEndpointFilter(new AuthenticateUserFilter(subjectClaim))
     .ProducesProblem(StatusCodes.Status401Unauthorized)
     .ProducesProblem(StatusCodes.Status403Forbidden);
 

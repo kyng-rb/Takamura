@@ -129,14 +129,11 @@ public sealed partial class AuthenticationTests(SqlServerFixture sql)
     }
 
     [Fact]
-    public async Task The_subject_is_read_from_the_configured_claim()
+    public void The_subject_cannot_come_from_a_claim_a_person_can_change()
     {
         using var api = new TakamuraApi(sql.ConnectionString, settings => settings["Auth:SubjectClaim"] = "email");
-        var subject = await KnownSubject();
 
-        var response = await api.CreateClient(TestTokens.For("not-the-subject", email: subject)).GetAsync(Me);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Auth:SubjectClaim must be oid or sub", Assert.Throws<InvalidOperationException>(() => api.CreateClient()).Message);
     }
 
     [Fact]

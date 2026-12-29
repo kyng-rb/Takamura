@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace Takamura.API.Tests;
 
@@ -18,6 +19,22 @@ public sealed class TakamuraApi(
     : WebApplicationFactory<Program>
 {
     public const string Bearer = "Authentication:Schemes:Bearer:";
+
+    /// <summary>The API as Azure runs it: Production, one Entra tenant, https.</summary>
+    public static TakamuraApi Deployed(string connectionString, Action<IDictionary<string, string?>>? change = null)
+    {
+        var api = new TakamuraApi(
+            connectionString,
+            settings =>
+            {
+                settings[Bearer + "Authority"] = "https://tenant.test/3f7f5667-d2a7-4611-9446-6b719e28140c/v2.0";
+                change?.Invoke(settings);
+            },
+            "Production");
+        api.ClientOptions.BaseAddress = new Uri("https://takamura.test");
+        api.ClientOptions.AllowAutoRedirect = false;
+        return api;
+    }
 
     /// <summary>A client signed in as a user the test arranged with <c>TestUsers</c>.</summary>
     public async Task<HttpClient> CreateClient(Application.Tests.SqlServerFixture sql, int userId)
@@ -61,6 +78,13 @@ public sealed class TakamuraApi(
         // Entra publishes its keys; here the test key is trusted directly.
         builder.ConfigureTestServices(services => services.Configure<JwtBearerOptions>(
             JwtBearerDefaults.AuthenticationScheme,
-            options => options.TokenValidationParameters.IssuerSigningKey = TestTokens.SigningKey));
+            options =>
+            {
+                options.TokenValidationParameters.IssuerSigningKeys = [TestTokens.SigningKey, TestTokens.EntraKey];
+                if (environment == "Production")
+                {
+                    options.Configuration = new OpenIdConnectConfiguration(); // Instead of asking the authority over the network.
+                }
+            }));
     }
 }

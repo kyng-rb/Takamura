@@ -1,4 +1,3 @@
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,7 +25,7 @@ public static class InfrastructureModule
     }
 
     // The free Azure SQL database pauses when idle and refuses connections for about a minute while it wakes up. Only opening
-    // is retried: EF's own retries would reject the transactions of BeginBudgetWrite.
+    // is retried: EF's own retries would reject the transactions of BeginBudgetWrite. The last value wins, so the given string can change these.
     private static string WaitingForWakeUp(string connectionString) =>
-        new SqlConnectionStringBuilder(connectionString) { ConnectRetryCount = 9, ConnectRetryInterval = 10, ConnectTimeout = 100 }.ConnectionString;
+        $"Connect Retry Count=9;Connect Retry Interval=10;Connect Timeout=100;{connectionString}";
 }
