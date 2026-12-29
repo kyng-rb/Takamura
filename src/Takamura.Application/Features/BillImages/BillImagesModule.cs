@@ -1,3 +1,4 @@
+using Azure.Identity;
 using Azure.Storage.Blobs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,11 +24,17 @@ public static class BillImagesModule
             throw new InvalidOperationException($"ConnectionStrings:{ConnectionStringName} is required");
         }
 
-        services.AddSingleton(new BillImageStore(new BlobContainerClient(connectionString, Container)));
+        services.AddSingleton(new BillImageStore(Files(connectionString)));
         services.AddScoped<CreateBillImageService>();
         services.AddScoped<RetrieveBillImageService>();
         services.AddScoped<DeleteBillImageService>();
         services.AddScoped<CleanBillImagesService>();
         return services;
     }
+
+    // In Azure only the account's address is given, and the app signs in as itself (DEC-026); Azurite needs a whole connection string.
+    private static BlobContainerClient Files(string connectionString) =>
+        Uri.TryCreate(connectionString, UriKind.Absolute, out var account) && account.Scheme == Uri.UriSchemeHttps
+            ? new BlobContainerClient(new Uri(account, Container), new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned))
+            : new BlobContainerClient(connectionString, Container);
 }
