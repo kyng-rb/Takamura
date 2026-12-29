@@ -1,4 +1,4 @@
-# Release of the API to Azure (DEC-027): push a tag named release-<something> to start it.
+# Release of the API and the web client it serves to Azure (DEC-027): push a tag named release-<something> to start it.
 # Migrations wait for the owner's approval in the GitHub environment "production-database" (NFR-OPS-03).
 # GitHub signs in to Azure with OpenID Connect: no secret is stored. The variables below are addresses and ids, not secrets.
 name: Deploy
@@ -22,14 +22,36 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/Takamura.Web/package-lock.json
+      - name: Test and build the web client
+        working-directory: src/Takamura.Web
+        run: |
+          npm ci
+          npm run check
+          cp -R dist ../Takamura.API/wwwroot
       - name: Tests
         run: dotnet test src/Takamura.sln -m:1
       - name: Publish
         run: dotnet publish src/Takamura.API -c Release -o publish
+      # Applying a script needs no more than a connection; "dotnet ef database update" hangs asking Entra for its token.
+      - name: Write the migrations as a script that applies only what is missing
+        env:
+          TakamuraConnectionString: Server=none
+        run: |
+          dotnet tool restore
+          dotnet ef migrations script --idempotent --project src/Takamura.Application -o migrations.sql
       - uses: actions/upload-artifact@v4
         with:
-          name: api
+          name: app
           path: publish
+      - uses: actions/upload-artifact@v4
+        with:
+          name: migrations
+          path: migrations.sql
 
   migrate:
     needs: build
@@ -39,21 +61,24 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/download-artifact@v4
         with:
-          global-json-file: global.json
+          name: migrations
       - uses: azure/login@v2
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      # The free database refuses connections for about a minute while it wakes up; the running app waits for it.
+      - name: Wake up the database
+        run: curl --silent --output /dev/null --max-time 200 "https://${{ vars.APP_NAME }}.azurewebsites.net/health" || true
       - name: Apply pending migrations
-        env:
-          TakamuraConnectionString: Server=tcp:${{ vars.SQL_SERVER }}.database.windows.net,1433;Database=${{ vars.SQL_DATABASE }};Authentication=Active Directory Default;Encrypt=True;Connect Retry Count=9;Connect Retry Interval=10;Connect Timeout=100
-        run: |
-          dotnet tool restore
-          dotnet ef database update --project src/Takamura.Application
+        uses: azure/sql-action@v2.3
+        with:
+          connection-string: Server=tcp:${{ vars.SQL_SERVER }}.database.windows.net,1433;Database=${{ vars.SQL_DATABASE }};Authentication=Active Directory Default;Encrypt=True
+          path: migrations.sql
+          arguments: -b
+          skip-firewall-check: true
 
   deploy:
     needs: migrate
@@ -64,7 +89,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: api
+          name: app
           path: publish
       - uses: azure/login@v2
         with:

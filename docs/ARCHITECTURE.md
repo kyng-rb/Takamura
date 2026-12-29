@@ -130,7 +130,7 @@ api.MapBudgets();
 
 There are two calls per feature because ASP.NET Core registers services before the app is built and maps routes after. There is no discovery by reflection.
 
-Every feature maps under the `api` group (`Map<Feature>(this IEndpointRouteBuilder api)`). The group needs a valid bearer token with the scope `access_as_user` (NFR-SEC-01; the same policy is the fallback for anything outside it) and runs `AuthenticateUserFilter`, which signs the caller in (UC-001) before any endpoint runs. Services read the caller through `ICurrentUser`. Only `health`, and the OpenAPI document and Scalar in Development and Testing, allow anonymous callers. A rejected token gets 401 without saying why.
+Every feature maps under the `api` group (`Map<Feature>(this IEndpointRouteBuilder api)`). The group needs a valid bearer token with the scope `access_as_user` (NFR-SEC-01; the same policy is the fallback for anything outside it) and runs `AuthenticateUserFilter`, which signs the caller in (UC-001) before any endpoint runs. Services read the caller through `ICurrentUser`. Only `health`, the files of the web client, and the OpenAPI document and Scalar in Development and Testing, allow anonymous callers. A rejected token gets 401 without saying why.
 
 Any environment other than Development and Testing is **deployed**: the API starts only with the authority of one Entra tenant and no local signing key, takes only RS256 tokens with the `scp` claim (DEC-003), and answers only over https (`WebProtection`, NFR-SEC-08). Everywhere, a user may send 300 requests a minute (NFR-SEC-07).
 
@@ -162,7 +162,7 @@ Takamura.Web/
   src/
     api/                         # schema.ts (generated, never edited), client.ts, queries.ts (every read, and useWrite)
     app/                         # router, shell, and what every screen of a budget shares (useBudget)
-    auth/                        # where the token comes from; MSAL will replace only session.ts
+    auth/                        # who is signed in: entra.ts once deployed, a token of our own locally (session.ts)
     features/<feature>/          # one directory per area, like the API: its pages, forms and tests
     lib/                         # money and months, pure
     theme/                       # color profiles and their contrast test
@@ -176,4 +176,5 @@ Takamura.Web/
 - **Colors** are only the CSS variables of `theme/palettes.ts`. A new profile is one more entry there, and its test demands WCAG AA contrast.
 - **Icons**: the API keeps a key (`shopping-cart`); `ui/icons.ts` lists the ones the app can draw, and draws a neutral one for any other.
 - **Tests** render the app at an address and check what a person sees and what is sent, not components on their own.
-- The browser only talks to its own origin, which forwards `/api`: Vite does it locally, and CORS stays closed.
+- The browser only talks to its own origin, so CORS stays closed. Locally Vite forwards `/api`; deployed, the API serves the built client (`WebClient`): the deploy copies `dist` into the API's `wwwroot`, which is never committed. Its Content Security Policy allows only our own files and the sign-in's address.
+- **Sign-in** is Entra when the build names a tenant (`.env.production`) and a local token otherwise. Every request asks for the token, so it is renewed without anyone noticing; a 401 goes back to the sign-in screen.

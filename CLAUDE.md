@@ -14,7 +14,7 @@ The branch `NekotaCamp` starts the implementation over: `src/Takamura.sln` is em
 
 Stack: .NET 11 (the latest stable release), C# with `Nullable` + `ImplicitUsings`, EF Core 11 SqlServer, FluentResults. Tests: xUnit and Testcontainers (SQL Server in Docker). Web client: React 19, TypeScript, Vite, Mantine, TanStack Query and Router, Vitest.
 
-**Local first (DEC-014):** everything runs locally (SQL Server in Docker) until the whole application works; Azure comes after, on free tiers that sleep when idle (DEC-027, with the setup steps). Pushing a `release-*` tag runs `.github/workflows/deploy.yml`; never push one without the user asking.
+**Local first (DEC-014):** everything runs locally (SQL Server in Docker) until the whole application works; Azure comes after, on free tiers that sleep when idle (DEC-027, with the setup steps). One free app, `takamura-nekota-api`, serves the API and the web client. Pushing a `release-*` tag runs `.github/workflows/deploy.yml`; never push one without the user asking.
 
 ## Commands
 
