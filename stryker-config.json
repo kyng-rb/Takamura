@@ -15,6 +15,7 @@
       "!**/obj/**"
     ],
     "coverage-analysis": "perTest",
-    "additional-timeout": 60000
+    "additional-timeout": 60000,
+    "concurrency": 2
   }
 }

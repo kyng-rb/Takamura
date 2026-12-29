@@ -23,8 +23,16 @@ dry() {
 }
 
 mutate() {
+  local only=()
+  if [ -n "${1:-}" ]; then
+    # Stryker's own --since tests the whole code whenever a shared test file changes, so it gets the changed files instead.
+    local files file
+    files=$(git diff --name-only --diff-filter=d "$1" HEAD -- 'src/Takamura.API/*.cs' 'src/Takamura.Application/*.cs' ':!*/Migrations/*')
+    if [ -z "$files" ]; then echo "mutate: no code changed since $1"; return; fi
+    while IFS= read -r file; do only+=(--mutate "**/$(cut -d/ -f3- <<<"$file")"); done <<<"$files"
+  fi
   (cd src && dotnet tool run dotnet-stryker --config-file ../stryker-config.json \
-    --solution Takamura.sln --output "../$out/stryker" ${1:+--since:"$1"})
+    --solution Takamura.sln --output "../$out/stryker" ${only[@]+"${only[@]}"})
 }
 
 dotnet tool restore
