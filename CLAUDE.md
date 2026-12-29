@@ -14,7 +14,7 @@ The branch `NekotaCamp` starts the implementation over: `src/Takamura.sln` is em
 
 Stack: .NET 11 (the latest stable release), C# with `Nullable` + `ImplicitUsings`, EF Core 11 SqlServer, FluentResults. Tests: xUnit and Testcontainers (SQL Server in Docker). Web client: React 19, TypeScript, Vite, Mantine, TanStack Query and Router, Vitest.
 
-**Local first (DEC-014):** everything runs locally (SQL Server in Docker) until the whole application works; Azure comes after. NekotaCamp will get its own Azure app, so the branch has no deploy workflow.
+**Local first (DEC-014):** everything runs locally (SQL Server in Docker) until the whole application works; Azure comes after, on free tiers that sleep when idle (DEC-027, with the setup steps). Pushing a `release-*` tag runs `.github/workflows/deploy.yml`; never push one without the user asking.
 
 ## Commands
 
@@ -47,7 +47,7 @@ Web client (`src/Takamura.Web`, DEC-024; layout and rules in `docs/ARCHITECTURE.
 
 ### Quality gates (ub-mode in .NET)
 
-`ub-mode`'s own tools (`crapper`, `dryer`, `mutator`) don't support C#. Use these equivalents (local tools in `dotnet-tools.json`; jscpd runs with `npx`, so Node is needed). `scripts/quality.sh` runs all three and fails when a gate fails; CI (`.github/workflows/ci.yml`, no deploy) runs it on every push to NekotaCamp. Reports go to `artifacts/quality/` (gitignored):
+`ub-mode`'s own tools (`crapper`, `dryer`, `mutator`) don't support C#. Use these equivalents (local tools in `dotnet-tools.json`; jscpd runs with `npx`, so Node is needed). `scripts/quality.sh` runs all three and fails when a gate fails; CI (`.github/workflows/ci.yml`) runs it on every push to NekotaCamp, mutating only what the push changed (`scripts/quality.sh mutate <commit>`). Reports go to `artifacts/quality/` (gitignored):
 
 | ub-mode | .NET equivalent | Gate |
 |---|---|---|
