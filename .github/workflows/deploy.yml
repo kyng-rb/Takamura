@@ -37,7 +37,7 @@ jobs:
         run: dotnet test src/Takamura.sln -m:1
       - name: Publish
         run: dotnet publish src/Takamura.API -c Release -o publish
-      # Applying a script needs no more than a connection; "dotnet ef database update" hangs asking Entra for its token.
+      # "dotnet ef database update" times out asking Entra for its token; a script only needs a connection.
       - name: Write the migrations as a script that applies only what is missing
         env:
           TakamuraConnectionString: Server=none
@@ -61,6 +61,10 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
       - uses: actions/download-artifact@v4
         with:
           name: migrations
@@ -69,16 +73,12 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      # The free database refuses connections for about a minute while it wakes up; the running app waits for it.
-      - name: Wake up the database
-        run: curl --silent --output /dev/null --max-time 200 "https://${{ vars.APP_NAME }}.azurewebsites.net/health" || true
       - name: Apply pending migrations
-        uses: azure/sql-action@v2.3
-        with:
-          connection-string: Server=tcp:${{ vars.SQL_SERVER }}.database.windows.net,1433;Database=${{ vars.SQL_DATABASE }};Authentication=Active Directory Default;Encrypt=True
-          path: migrations.sql
-          arguments: -b
-          skip-firewall-check: true
+        run: |
+          SQL_TOKEN=$(az account get-access-token --resource https://database.windows.net/ --query accessToken --output tsv)
+          echo "::add-mask::$SQL_TOKEN"
+          export SQL_TOKEN
+          dotnet run scripts/migrate.cs "${{ vars.SQL_SERVER }}" "${{ vars.SQL_DATABASE }}" migrations.sql
 
   deploy:
     needs: migrate
