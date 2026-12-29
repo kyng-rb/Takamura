@@ -72,3 +72,6 @@ src/Takamura.Web/appsettings.Development.json
 
 # Personal offline docs (use cases and decision log), kept on this machine only
 docs/offline/
+
+# The built web client, put there by the deploy
+src/Takamura.API/wwwroot/

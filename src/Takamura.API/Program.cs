@@ -74,6 +74,7 @@ var app = builder.Build();
 if (deployed)
 {
     app.UseHttpsOnly();
+    app.UseBrowserRules(builder.Configuration[AuthenticationSetup.Authority]!);
 }
 
 app.UseExceptionHandler();
@@ -116,5 +117,10 @@ api.MapExchangeRates();
 api.MapScheduledBills();
 api.MapHealth();
 api.MapBalances();
+
+if (deployed)
+{
+    app.MapWebClient();
+}
 
 app.Run();

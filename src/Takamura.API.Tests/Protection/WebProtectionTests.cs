@@ -1,4 +1,8 @@
 using System.Net;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Takamura.Application.Tests;
 
 namespace Takamura.API.Tests.Protection;
@@ -45,13 +49,28 @@ public sealed class WebProtectionTests(SqlServerFixture sql)
     public async Task Deployed_a_request_that_reached_app_service_by_https_is_answered_with_hsts()
     {
         using var api = TakamuraApi.Deployed(sql.ConnectionString);
-        api.ClientOptions.BaseAddress = new Uri("http://takamura.test");
+        using var azure = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter, FromAnotherMachine>()));
+        azure.ClientOptions.BaseAddress = new Uri("http://takamura.test");
         using var request = new HttpRequestMessage(HttpMethod.Get, Health);
         request.Headers.Add("X-Forwarded-Proto", "https");
 
-        var response = await api.CreateClient().SendAsync(request);
+        var response = await azure.CreateClient().SendAsync(request);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.Contains("Strict-Transport-Security"));
+    }
+
+    // The in-memory server has no caller address, and without one the header is trusted whatever the settings say.
+    private sealed class FromAnotherMachine : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((http, following) =>
+            {
+                http.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.9");
+                return following(http);
+            });
+            next(app);
+        };
     }
 }

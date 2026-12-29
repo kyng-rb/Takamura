@@ -14,6 +14,8 @@ public static class AuthenticationSetup
 {
     public const string Scope = "access_as_user";
 
+    public const string Authority = Bearer + ":Authority";
+
     private const string Bearer = "Authentication:Schemes:Bearer";
 
     /// <summary>The claim that names the caller: <c>oid</c> with Entra, <c>sub</c> with local tokens. Never one a person can change.</summary>
@@ -58,7 +60,7 @@ public static class AuthenticationSetup
     {
         if (!IsOneTenant(bearer["Authority"]))
         {
-            throw new InvalidOperationException($"{Bearer}:Authority must be the https address of one tenant");
+            throw new InvalidOperationException($"{Authority} must be the https address of one tenant");
         }
 
         if (bearer.GetSection("SigningKeys").Exists())
