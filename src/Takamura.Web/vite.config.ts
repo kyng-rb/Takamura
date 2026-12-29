@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: { port: 5173, strictPort: true, proxy },
     preview: { port: 4173, proxy },
-    test: { environment: 'jsdom', setupFiles: './src/test/setup.ts', css: false, restoreMocks: true, unstubGlobals: true },
+    // More at once overload the machine, and slow tests time out.
+    test: { maxWorkers: 4, environment: 'jsdom', setupFiles: './src/test/setup.ts', css: false, restoreMocks: true, unstubGlobals: true },
   };
 });
