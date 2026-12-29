@@ -51,15 +51,28 @@ public sealed class ExchangeRatesServiceTests(SqlServerFixture sql) : IAsyncLife
     {
         var someone = await TestUsers.Create(sql);
 
-        var future = await Set(_admin, new(Day("2027-03-02"), 0m, null));
+        var future = await Set(_admin, new(Day("2029-01-01"), 0m, null));
         var precise = await Set(_admin, new(Day("1999-12-31"), 36.12345m, null));
         var missing = await Set(_admin, new(Day("2027-01-15"), null, null));
 
-        Assert.Equal(["Date must not be in the future", "Rate must be greater than 0"], future.Errors.Select(e => e.Message));
+        Assert.Equal(["Date must not be after 2028-12-31", "Rate must be greater than 0"], future.Errors.Select(e => e.Message));
         Assert.Equal(["Date must be between 2000 and 2100", "Rate can have at most 4 decimal places"], precise.Errors.Select(e => e.Message));
         Assert.Equal("Rate is required", Assert.Single(missing.Errors).Message);
         Assert.IsType<ForbiddenError>(Assert.Single((await Set(someone, new(Day("2027-01-15"), 36.6m, null))).Errors));
         Assert.IsType<ForbiddenError>(Assert.Single((await Delete(someone, new(Day("2027-01-15"), "1"))).Errors));
+    }
+
+    // The central bank announces the rate of the whole next year.
+    [Fact]
+    public async Task An_announced_rate_is_recorded_ahead_and_waits_for_its_day()
+    {
+        await TestRates.Add(sql, "2027-02-01", 36.62m);
+
+        var announced = await Set(_admin, new(Day("2028-12-31"), 36.7m, null));
+
+        Assert.True(announced.Value.Created);
+        Assert.Equal(36.62m, (await Resolve(_admin, Day("2028-12-30"))).Value.Rate);
+        Assert.Equal(36.7m, (await Resolve(_admin, Day("2028-12-31"))).Value.Rate);
     }
 
     [Fact]

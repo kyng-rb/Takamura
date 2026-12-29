@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import { currentMonth } from '../../lib/month';
 import { problem, renderApp, status } from '../../test/render';
 
 const at = '/rates';
@@ -33,6 +34,13 @@ it('records the rate of a day and shows the API warnings', async () => {
   await user.click(within(form).getByRole('button', { name: 'Save rate' }));
   await waitFor(() => expect(writes()).toMatchObject([{ method: 'PUT', path: '/exchange-rates/2027-02-12', ifMatch: null, body: { rate: 36.7 } }]));
   expect(await screen.findByText('2 bills in córdobas now use this rate')).toBeInTheDocument();
+});
+
+it('takes the rates announced for next year, and no later', async () => {
+  const { user } = renderApp(at, answers);
+  await user.click(await screen.findByRole('button', { name: 'Record a rate' }));
+  const date = within(await screen.findByRole('dialog', { name: 'Record a rate' })).getByLabelText('Date');
+  expect(date).toHaveAttribute('max', `${currentMonth().year + 1}-12-31`);
 });
 
 it('replaces the rate of a day already recorded, with its version', async () => {

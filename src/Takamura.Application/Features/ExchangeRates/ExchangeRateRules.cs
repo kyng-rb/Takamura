@@ -23,6 +23,13 @@ internal static class ExchangeRateRules
             : Result.Fail(new ForbiddenError("Only an admin can change exchange rates"));
     }
 
+    /// <summary>Up to the end of next year: the central bank announces a whole year ahead (UC-007).</summary>
+    public static Result<DateOnly> Date(DateOnly date, DateOnly today)
+    {
+        var last = new DateOnly(today.Year + 1, 12, 31);
+        return Calendar.InRange(date).Bind(d => d > last ? Result.Fail<DateOnly>($"Date must not be after {last:yyyy-MM-dd}") : d);
+    }
+
     /// <summary>Córdobas per dollar: greater than 0, at most 4 decimals (DEC-017).</summary>
     public static Result<decimal> Rate(decimal? rate)
     {

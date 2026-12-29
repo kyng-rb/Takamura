@@ -27,11 +27,10 @@ public static class Calendar
             return Result.Fail("Date is required");
         }
 
-        if (!YearMonth.IsYear(value.Year))
-        {
-            return Result.Fail($"Date must be between {YearMonth.FirstYear} and {YearMonth.LastYear}");
-        }
-
-        return value > today ? Result.Fail("Date must not be in the future") : value;
+        return InRange(value).Bind(d => d > today ? Result.Fail<DateOnly>("Date must not be in the future") : d);
     }
+
+    /// <summary>A date in the years the application knows (C5).</summary>
+    public static Result<DateOnly> InRange(DateOnly date) =>
+        YearMonth.IsYear(date.Year) ? date : Result.Fail($"Date must be between {YearMonth.FirstYear} and {YearMonth.LastYear}");
 }

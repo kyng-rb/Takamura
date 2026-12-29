@@ -16,9 +16,10 @@ public sealed class ResolveExchangeRateService(TakamuraDbContext db)
 {
     public async Task<Result<ResolvedExchangeRate>> Handle(ResolveExchangeRateInput input, CancellationToken cancellationToken)
     {
-        if (!YearMonth.IsYear(input.Date.Year))
+        var date = Calendar.InRange(input.Date);
+        if (date.IsFailed)
         {
-            return Result.Fail($"Date must be between {YearMonth.FirstYear} and {YearMonth.LastYear}");
+            return date.ToResult();
         }
 
         var rate = (await ExchangeRateResolver.Table(db, cancellationToken)).Find(input.Date);

@@ -24,7 +24,7 @@ public sealed class RecordExchangeRateService(TakamuraDbContext db, ICurrentUser
 
     public async Task<Result<SavedExchangeRate>> Handle(RecordExchangeRateInput input, CancellationToken cancellationToken)
     {
-        var date = Calendar.Past(input.Date, Calendar.Today(time));
+        var date = ExchangeRateRules.Date(input.Date, Calendar.Today(time));
         var rate = ExchangeRateRules.Rate(input.Rate);
         var valid = Result.Merge(date.ToResult(), rate.ToResult());
         var allowed = valid.IsFailed ? valid : await ExchangeRateRules.Admin(db, currentUser, options, cancellationToken);
