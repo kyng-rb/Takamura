@@ -14,7 +14,7 @@ The branch `NekotaCamp` starts the implementation over: `src/Takamura.sln` is em
 
 Stack: .NET 11 (the latest stable release), C# with `Nullable` + `ImplicitUsings`, EF Core 11 SqlServer, FluentResults. Tests: xUnit and Testcontainers (SQL Server in Docker). Web client: React 19, TypeScript, Vite, Mantine, TanStack Query and Router, Vitest.
 
-**Local first (DEC-014):** everything runs locally (SQL Server in Docker) until the whole application works; Azure comes after, on free tiers that sleep when idle (DEC-027, with the setup steps). One free app, `takamura-nekota-api`, serves the API and the web client. Pushing a `release-*` tag runs `.github/workflows/deploy.yml`; never push one without the user asking.
+**Local first (DEC-014):** everything runs locally (SQL Server in Docker) until the whole application works; Azure comes after, on free tiers that sleep when idle (DEC-027, with the setup steps). One free app, `takamura-nekota-api`, serves the API and the web client. Pushing a `release-*` tag runs `.github/workflows/deploy.yml`, which never touches the database: pending migrations go first with `scripts/migrate.sh`. Never push a tag without the user asking.
 
 ## Commands
 
@@ -33,6 +33,7 @@ EF Core migrations (design-time factory reads the env var `TakamuraConnectionStr
 set -a; . ./.env; set +a                                     # loads TakamuraConnectionString for the local database
 dotnet ef migrations add <Name> --project src/Takamura.Application --output-dir Infrastructure/Database/Migrations
 dotnet ef database update --project src/Takamura.Application   # local database only
+scripts/migrate.sh                                           # Azure's takamura-nekota; only with the user's approval, before the release that needs it
 ```
 
 Local token (UC-001, DEC-003): the API reads tokens like Entra's, and locally `dotnet user-jwts` signs them. `src/Takamura.API/appsettings.Development.json` (gitignored) needs `Auth:SubjectClaim` = `sub` and an email in `Auth:AllowedEmails`; `user-jwts create` writes the issuer and audiences there and keeps the key in user secrets:
@@ -76,7 +77,7 @@ set -a; . ./.env; set +a                            # .env (gitignored): local S
 ## Config & secrets
 
 - API connection string keys: `ConnectionStrings:TakamuraConnectionString` and `ConnectionStrings:TakamuraImages` (Blob Storage). Locally in `src/Takamura.API/appsettings.Development.json` (gitignored). Never print, copy, or commit it.
-- **Databases (DEC-011, DEC-014):** NekotaCamp starts on a **new, empty database** with no data migrated; the first budget month is January 2027. For now it is the local `TakamuraPruebas`; its Azure sibling comes later. The **previous Azure database must never be touched**. `appsettings.Development.json` holds no connection string any more: the API takes it from `.env`, so load `.env` before `dotnet run`.
+- **Databases (DEC-011, DEC-014):** NekotaCamp starts on a **new, empty database** with no data migrated; the first budget month is January 2027. Locally it is `TakamuraPruebas`; in Azure, `takamura-nekota`. The **previous Azure database must never be touched**. `appsettings.Development.json` holds no connection string any more: the API takes it from `.env`, so load `.env` before `dotnet run`.
 - The `develop` branch still has the previous version's deploy workflow. Don't push to `develop`/`master` without the user asking.
 
 ## Working agreements for Claude

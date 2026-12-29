@@ -2,7 +2,7 @@
 #:property PublishAot=false
 // Applies the script "dotnet ef migrations script --idempotent" writes to an Azure database (DEC-027):
 //   SQL_TOKEN=<Entra token> dotnet run scripts/migrate.cs <server> <database> <script>
-// It takes the token instead of looking for an identity: GitHub's machines run in Azure, and theirs is sometimes found first.
+// "dotnet ef database update" times out asking Entra for its token, so this is given one. scripts/migrate.sh runs it.
 // The free database refuses connections while it wakes up, so it tries for about 90 seconds.
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
